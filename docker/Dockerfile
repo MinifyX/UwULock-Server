@@ -58,7 +58,7 @@ RUN chmod 755 /usr/local/bin/uwulock-server \
 # manager, so a break-in has almost nothing to build on. Pinned by digest; cc-debian13 is
 # trixie, so its glibc matches the build. The server opens one port above 1024 and writes one
 # directory, so it needs no capability at all and no root.
-FROM gcr.io/distroless/cc-debian13@sha256:e1f5543d45a2cd7c02a5b43dda5f0ff30729b4832113759d01ed39b0b152cddb
+FROM gcr.io/distroless/cc-debian13@sha256:2ff50a5ca32d33e00b1889977ea63e1baec14ae20cc6e0d4eb7559cf788934a0
 COPY --from=prep /usr/local/bin/ /usr/local/bin/
 COPY --from=prep /usr/share/doc/uwulock-server/ /usr/share/doc/uwulock-server/
 COPY --from=prep --chown=10001:10001 /data /data
