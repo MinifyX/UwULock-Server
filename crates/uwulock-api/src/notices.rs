@@ -23,7 +23,7 @@ use uwulock_store::notices::{MAIL_NONE, MAIL_SENT, MAIL_WAITING};
 use uwulock_store::{Notice, User, clock};
 
 /// Every kind of notice there is (§12.1); the later stages write some of them.
-pub const KINDS: [&str; 32] = [
+pub const KINDS: [&str; 33] = [
     "failedLogins",
     "failedTwoFactor",
     "loginsLimited",
@@ -56,6 +56,7 @@ pub const KINDS: [&str; 32] = [
     "organizationJoined",
     "organizationRemoved",
     "organizationRoleChanged",
+    "canaryTriggered",
 ];
 
 /// How many wrong tries within [`BURST_SECONDS`] make a notice.

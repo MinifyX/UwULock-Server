@@ -240,7 +240,7 @@ impl Store {
     /// The feature switches (docs/features.md) something is kept for in the database: accounts'
     /// data, not the admin's settings. By their names on the wire, like `file-requests`.
     pub async fn features_with_data(&self) -> Result<Vec<&'static str>> {
-        const CHECKS: [(&str, &str); 13] = [
+        const CHECKS: [(&str, &str); 14] = [
             ("families", "SELECT 1 FROM organizations"),
             ("file-requests", "SELECT 1 FROM file_requests"),
             ("send-domains", "SELECT 1 FROM send_domains"),
@@ -258,6 +258,11 @@ impl Store {
             ("scim", "SELECT 1 FROM scim_provisioned UNION ALL SELECT 1 FROM scim_groups"),
             ("admin-notifications", "SELECT 1 FROM notification_channels WHERE kind <> 'mail'"),
             ("suite", "SELECT 1 FROM suite_spaces"),
+            (
+                "honeypot",
+                "SELECT 1 FROM honeypot_decoys UNION ALL SELECT 1 FROM honeypot_traps \
+                 UNION ALL SELECT 1 FROM honeypot_canaries",
+            ),
         ];
         self.sqlite_read(|conn| {
             let mut found = Vec::new();

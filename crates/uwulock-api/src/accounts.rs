@@ -702,7 +702,7 @@ async fn email_token(
     if local.is_empty() || !domain.contains('.') || new_email.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Err(ApiError::bad("That is not an email address."));
     }
-    if state.store.user_by_email(&new_email).await?.is_some() {
+    if state.store.user_by_email(&new_email).await?.is_some() || state.store.is_honeypot_address(&new_email).await? {
         return Err(ApiError::bad("Email already in use"));
     }
     mail_allowed(&state, &new_email, Some(&session.user.id))?;
@@ -758,7 +758,7 @@ async fn change_email(
     if pending != new_email {
         return Err(ApiError::bad("Email change mismatch"));
     }
-    if state.store.user_by_email(&new_email).await?.is_some() {
+    if state.store.user_by_email(&new_email).await?.is_some() || state.store.is_honeypot_address(&new_email).await? {
         return Err(ApiError::bad("Email already in use"));
     }
     let password_hash = auth::hash_password(state.config.hash_cost, &data.new_master_password_hash).await?;

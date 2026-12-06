@@ -13,6 +13,7 @@ import editing from './editing.json';
 import entries from './entries.json';
 import families from './families.json';
 import failedlogins from './failedlogins.json';
+import honeypot from './honeypot.json';
 import features from './features.json';
 import importing from './import.json';
 import masked from './masked.json';
@@ -41,6 +42,7 @@ export const EN: Readonly<Record<string, string>> = {
   ...families,
   ...failedlogins,
   ...features,
+  ...honeypot,
   ...importing,
   ...masked,
   ...operations,

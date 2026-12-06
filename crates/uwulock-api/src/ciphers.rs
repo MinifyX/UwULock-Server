@@ -681,7 +681,7 @@ struct ImportFolder {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Import {
+pub(crate) struct Import {
     ciphers: Vec<CipherData>,
     folders: Vec<ImportFolder>,
     folder_relationships: Vec<Relationship>,
@@ -690,10 +690,18 @@ struct Import {
 /// A whole export at once: new folders, and items in them. All of it, or — if one item does not
 /// fit — none.
 async fn import(State(state): State<AppState>, session: Session, Json(data): Json<Import>) -> ApiResult<StatusCode> {
-    validate_batch(&data.ciphers)?;
     let user = &session.user;
-    check_item_count(&state, &user.id, data.ciphers.len()).await?;
-    let existing: Vec<String> = state.store.folders(&user.id).await?.into_iter().map(|folder| folder.id).collect();
+    let count = import_into(&state, &user.id, data).await?;
+    notify::user(&state, &user.id, Some(&session), Kind::Vault);
+    tracing::info!(user = %user.id, items = count, "vault imported");
+    Ok(StatusCode::OK)
+}
+
+/// The import itself, also how a honeypot decoy gets its vault. How many items it brought.
+pub(crate) async fn import_into(state: &AppState, user_id: &str, data: Import) -> ApiResult<usize> {
+    validate_batch(&data.ciphers)?;
+    check_item_count(state, user_id, data.ciphers.len()).await?;
+    let existing: Vec<String> = state.store.folders(user_id).await?.into_iter().map(|folder| folder.id).collect();
     let now = clock::now();
     let mut new_folders = Vec::new();
     let folder_ids: Vec<String> = data
@@ -705,7 +713,7 @@ async fn import(State(state): State<AppState>, session: Session, Json(data): Jso
                 let id = uuid::Uuid::new_v4().to_string();
                 new_folders.push(Folder {
                     id: id.clone(),
-                    user_id: user.id.clone(),
+                    user_id: user_id.to_string(),
                     name: folder.name,
                     created: now.clone(),
                     revision: now.clone(),
@@ -718,15 +726,13 @@ async fn import(State(state): State<AppState>, session: Session, Json(data): Jso
         data.folder_relationships.into_iter().map(|link| (link.key, link.value)).collect();
     let mut ciphers = Vec::with_capacity(data.ciphers.len());
     for (index, item) in data.ciphers.into_iter().enumerate() {
-        let mut cipher = apply(item, new_cipher(&user.id), None)?;
+        let mut cipher = apply(item, new_cipher(user_id), None)?;
         cipher.folder_id = in_folder.get(&index).and_then(|folder| folder_ids.get(*folder)).cloned();
         ciphers.push(cipher);
     }
     let count = ciphers.len();
-    state.store.import(&user.id, new_folders, ciphers).await?;
-    notify::user(&state, &user.id, Some(&session), Kind::Vault);
-    tracing::info!(user = %user.id, items = count, "vault imported");
-    Ok(StatusCode::OK)
+    state.store.import(user_id, new_folders, ciphers).await?;
+    Ok(count)
 }
 
 // ── Trash, archive, delete, move ──────────────────────────

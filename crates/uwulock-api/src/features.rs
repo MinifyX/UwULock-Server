@@ -54,6 +54,7 @@ pub enum Feature {
     // Logging in
     Sso,
     Scim,
+    Honeypot,
     // Running the server
     OffsiteBackups,
     AdminNotifications,
@@ -85,7 +86,7 @@ impl Group {
 
 impl Feature {
     /// Every switch, in the order the portal lists them.
-    pub const ALL: [Feature; 16] = [
+    pub const ALL: [Feature; 17] = [
         Feature::Families,
         Feature::FileRequests,
         Feature::SendDomains,
@@ -99,6 +100,7 @@ impl Feature {
         Feature::TwofaDirectory,
         Feature::Sso,
         Feature::Scim,
+        Feature::Honeypot,
         Feature::OffsiteBackups,
         Feature::AdminNotifications,
         Feature::Suite,
@@ -121,6 +123,7 @@ impl Feature {
             Feature::TwofaDirectory => "twofa-directory",
             Feature::Sso => "sso",
             Feature::Scim => "scim",
+            Feature::Honeypot => "honeypot",
             Feature::OffsiteBackups => "offsite-backups",
             Feature::AdminNotifications => "admin-notifications",
             Feature::Suite => "suite",
@@ -143,7 +146,7 @@ impl Feature {
             | Feature::OwnIcons
             | Feature::IconLibrary
             | Feature::TwofaDirectory => Group::Vault,
-            Feature::Sso | Feature::Scim => Group::SignIn,
+            Feature::Sso | Feature::Scim | Feature::Honeypot => Group::SignIn,
             Feature::OffsiteBackups | Feature::AdminNotifications => Group::Operations,
             Feature::Suite => Group::Apps,
         }

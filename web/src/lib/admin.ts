@@ -14,7 +14,8 @@ export type AlertKind =
   | 'updateAvailable'
   | 'manyFailedLogins'
   | 'diskLow'
-  | 'mailFailing';
+  | 'mailFailing'
+  | 'honeypotHit';
 
 /** The names of the alerts, for the overview and the channels' check boxes. */
 export const ALERT_TITLES: Record<string, string> = {
@@ -25,6 +26,7 @@ export const ALERT_TITLES: Record<string, string> = {
   manyFailedLogins: N_('Viele fehlgeschlagene Anmeldungen'),
   diskLow: N_('Wenig Speicherplatz'),
   mailFailing: N_('Mailversand geht nicht'),
+  honeypotHit: N_('Treffer im Honeypot'),
 };
 
 export const alertTitle = (kind: string) => (ALERT_TITLES[kind] ? t(ALERT_TITLES[kind]) : kind);

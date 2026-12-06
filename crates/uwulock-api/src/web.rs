@@ -32,8 +32,9 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/admin", get(app))
         .route("/admin/", get(app))
         // A file request's link on a send domain (docs/uwu-api.md §11.1): the page reads the
-        // request from the path and the secret from after the `#`.
-        .route("/r/{access_id}", get(app))
+        // request from the path and the secret from after the `#`. A honeypot canary's link has a
+        // longer token and its own page (docs/honeypot.md).
+        .route("/r/{access_id}", get(crate::honeypot::page).post(crate::honeypot::submitted))
         // A Send's short link on a send domain (§14.1), `/<accessId>#<key>`; any other single name
         // is one of the app's files.
         .route("/{name}", get(send_page))
@@ -48,7 +49,7 @@ async fn send_page(State(state): State<AppState>, request: Request) -> Response 
     fallback(request).await
 }
 
-async fn app(State(state): State<AppState>, headers: HeaderMap) -> Response {
+pub(crate) async fn app(State(state): State<AppState>, headers: HeaderMap) -> Response {
     match uwulock_web::find("/index.html") {
         Some(index) => {
             // With branding of its own, the page carries its name, favicon and colours.

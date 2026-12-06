@@ -73,6 +73,7 @@ export const MAILABLE_KINDS: { kind: string; label: string }[] = [
   { kind: 'extrasKeyLost', label: N_('Schlüssel für die UwU-Extras verloren') },
   { kind: 'extrasKeyRewrapped', label: N_('Schlüssel für die UwU-Extras neu eingepackt') },
   { kind: 'suiteLogin', label: N_('Anmeldung einer UwU-App (UwUSSH, UwURDP)') },
+  { kind: 'canaryTriggered', label: N_('Ein Kanarienvogel hat angeschlagen') },
 ];
 
 /** A suite app by its `client_id` (docs/uwu-api.md §6.5). */
@@ -200,6 +201,17 @@ export function noticeText(notice: Pick<Notice, 'kind' | 'detail'>): string {
       return detail.type === 0
         ? t('Du bist jetzt Eigentümer von „{name}“.', { name: text('organization') })
         : t('Deine Rolle in „{name}“ wurde geändert.', { name: text('organization') });
+    case 'canaryTriggered': {
+      const username = text('username');
+      if (detail.event === 'opened') return t('Jemand hat deinen Kanarienvogel-Link geöffnet.');
+      if (detail.event === 'submitted')
+        return username
+          ? t('Jemand hat auf deinem Kanarienvogel-Link „{username}“ eingegeben.', { username })
+          : t('Jemand hat das Formular deines Kanarienvogel-Links abgeschickt.');
+      return t('Jemand wollte sich mit deiner Kanarienvogel-Adresse {username} anmelden.', {
+        username,
+      });
+    }
     default:
       return notice.kind;
   }

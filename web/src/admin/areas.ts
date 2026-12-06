@@ -20,6 +20,7 @@ export type TabId =
   | 'admin-access'
   | 'failed-logins'
   | 'ip-blocks'
+  | 'honeypot'
   | 'sso'
   | 'sso-rules'
   | 'scim'
@@ -92,6 +93,7 @@ export const AREAS: Area[] = [
         label: N_('Fehlgeschlagene Anmeldungen'),
       },
       { id: 'ip-blocks', path: '/security/blocked', label: N_('Gesperrte Adressen') },
+      { id: 'honeypot', path: '/security/honeypot', label: N_('Honeypot'), needs: ['honeypot'] },
       { id: 'sso', path: '/security/sso', label: N_('SSO-Anbieter'), needs: ['sso'] },
       { id: 'sso-rules', path: '/security/sso-rules', label: N_('SSO-Regeln'), needs: ['sso'] },
       { id: 'scim', path: '/security/scim', label: N_('SCIM'), needs: ['sso', 'scim'] },

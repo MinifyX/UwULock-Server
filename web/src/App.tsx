@@ -207,6 +207,7 @@ export function App() {
       'devices',
       'transfer',
       'masked',
+      'canaries',
     ];
     const wanted = (section[1] ?? 'appearance') as SettingsSection;
     setSettingsOpen(known.includes(wanted) ? wanted : 'appearance');

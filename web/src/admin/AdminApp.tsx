@@ -39,6 +39,7 @@ import { FailedLogins } from './FailedLogins';
 import { Families } from './Families';
 import { FamilySettings } from './FamilySettings';
 import { Features } from './Features';
+import { Honeypot } from './Honeypot';
 import { Invitations } from './Invitations';
 import { IpBlocks } from './IpBlocks';
 import { Logs } from './Logs';
@@ -88,6 +89,8 @@ function content(tab: TabId, me: string, info: AccountInfo) {
       return <FailedLogins />;
     case 'ip-blocks':
       return <IpBlocks />;
+    case 'honeypot':
+      return <Honeypot />;
     case 'sso':
       return <SsoProviderTab />;
     case 'sso-rules':

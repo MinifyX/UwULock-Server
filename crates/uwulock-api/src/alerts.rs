@@ -27,7 +27,7 @@ use uwulock_mail::{Language, Mail};
 use uwulock_store::{Channel, clock};
 
 /// Every event a channel can ask for.
-pub const EVENTS: [&str; 7] = [
+pub const EVENTS: [&str; 8] = [
     "backupFailed",
     "backupStale",
     "certificateExpiring",
@@ -35,6 +35,7 @@ pub const EVENTS: [&str; 7] = [
     "manyFailedLogins",
     "diskLow",
     "mailFailing",
+    "honeypotHit",
 ];
 
 /// An event is sent to a channel at most this often while it comes and goes.
@@ -249,6 +250,22 @@ pub async fn evaluate(state: &AppState) -> BTreeMap<String, (&'static str, Detai
                 Detail::new(
                     format!("{failed} fehlgeschlagene Anmeldungen in der letzten Stunde."),
                     format!("{failed} failed logins in the last hour."),
+                ),
+            ),
+        );
+    }
+
+    if state.feature(crate::features::Feature::Honeypot)
+        && let Ok(hits) = state.store.honeypot_hits_since(&uwulock_store::clock::in_seconds(-3600)).await
+        && hits > 0
+    {
+        found.insert(
+            "honeypotHit".into(),
+            (
+                "warning",
+                Detail::new(
+                    format!("{hits} Treffer im Honeypot in der letzten Stunde."),
+                    format!("{hits} honeypot hits in the last hour."),
                 ),
             ),
         );

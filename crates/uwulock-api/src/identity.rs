@@ -39,7 +39,7 @@ pub(crate) fn routes() -> Router<AppState> {
 pub(crate) struct TokenForm(HashMap<String, String>);
 
 impl TokenForm {
-    fn new(raw: HashMap<String, String>) -> Self {
+    pub(crate) fn new(raw: HashMap<String, String>) -> Self {
         TokenForm(raw.into_iter().map(|(key, value)| (key.to_ascii_lowercase().replace('_', ""), value)).collect())
     }
 
@@ -159,6 +159,8 @@ async fn password_login(
     if username.len() > MAX_EMAIL || device_name.len() > 256 || device_id.len() > 256 {
         return Err(ApiError::bad("Username or password is incorrect. Try again"));
     }
+    // A trap address: recorded beside the answer, which stays that of an unknown address.
+    crate::honeypot::trap_attempt(state, ip, username, CLIENT.try_with(Clone::clone).unwrap_or_default(), device_type);
     if !state.limits.login.check(ip) || !state.limits.login_wide.check_wide(ip) {
         return Err(ApiError::too_many("Too many login requests. Wait a minute and try again."));
     }
@@ -926,6 +928,9 @@ async fn register_finish(
     }
     .filter(|invitation| invitation.email == email)
     .ok_or_else(|| if joining.is_some() { ApiError::bad(BY_INVITATION) } else { not_valid() })?;
+    if state.store.is_honeypot_address(&email).await? {
+        return Err(not_valid());
+    }
 
     let (password, key, kdf) = match (data.master_password_authentication, data.master_password_unlock) {
         (Some(authentication), Some(unlock)) => {

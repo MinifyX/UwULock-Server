@@ -75,6 +75,9 @@ pub async fn invite(state: &AppState, email: &str, admin: bool, invited_by: Opti
     if state.store.user_by_email(&email).await?.is_some() {
         return Err(ApiError::bad("There is an account for this address already."));
     }
+    if state.store.is_honeypot_address(&email).await? {
+        return Err(ApiError::bad("This address is a honeypot address.").code("honeypot_address"));
+    }
     let settings = state.settings();
     let token = auth::random_token(32);
     let expires = clock::in_seconds(i64::from(settings.invitation_days) * 86_400);
@@ -110,7 +113,8 @@ pub async fn invite_as_user(state: &AppState, email: &str, user: &User, quota: i
     }
     let link = signup_link(state, &token, &email);
     let mailer = state.mailer.enabled();
-    if mailer && state.store.user_by_email(&email).await?.is_none() {
+    // A honeypot address answers the same, but gets no mail; registering it is refused.
+    if mailer && state.store.user_by_email(&email).await?.is_none() && !state.store.is_honeypot_address(&email).await? {
         mail_invitation(state, &email, &link, Some(&user.id), &invitation).await;
     }
     Ok(Invited {
