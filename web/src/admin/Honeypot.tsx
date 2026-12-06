@@ -1,7 +1,16 @@
 import { Button, Section, SettingRow, Switch, Tag } from '@uwusuite/design';
 import { useCallback, useEffect, useState } from 'react';
 import { EmptyNote } from '../components/NyuStates';
-import { ButtonRow, Field, FormRow, Modal, Select, Table, TextField } from '../components/ui';
+import {
+  ButtonRow,
+  Callout,
+  Field,
+  FormRow,
+  Modal,
+  Select,
+  Table,
+  TextField,
+} from '../components/ui';
 import { errorText } from '../lib/errors';
 import { when } from '../lib/format';
 import {
@@ -59,6 +68,13 @@ export function Honeypot() {
           'Köder-Konten und Fallen-Adressen benutzt niemand, der hier zu Recht ein Konto hat. Wer sich damit anmeldet, hat die Daten irgendwo abgegriffen: Er landet in einem abgeschotteten Konto mit erfundenem Tresor, und seine Adresse wird für echte Konten gesperrt.',
         )}
       </p>
+      {overview?.warning === 'forwardingUnchecked' && (
+        <Callout tone="warning" title={t('Sperren sind aus')}>
+          {t(
+            'Weitergeleitete Adressen werden von jedem Absender geglaubt, weil kein vertrauenswürdiger Proxy eingetragen ist. Darum schreibt der Honeypot Treffer nur mit und sperrt keine Adressen. Setz UWULOCK_TRUSTED_PROXIES auf deinen Reverse-Proxy, damit Sperren greifen.',
+          )}
+        </Callout>
+      )}
       {overview && <SettingsSection overview={overview} onSaved={setOverview} />}
       <DecoySection list={decoyList} onChanged={load} onShowActions={(id) => setActionsOf(id)} />
       <TrapSection list={trapList} onChanged={load} />

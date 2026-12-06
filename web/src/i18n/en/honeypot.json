@@ -86,5 +86,7 @@
   "zuletzt {date}": "last {date}",
   "zurückgesetzt {date}": "reset {date}",
   "Zurückgesetzt.": "Reset.",
-  "Zurücksetzen": "Reset"
+  "Zurücksetzen": "Reset",
+  "Sperren sind aus": "Blocking is off",
+  "Weitergeleitete Adressen werden von jedem Absender geglaubt, weil kein vertrauenswürdiger Proxy eingetragen ist. Darum schreibt der Honeypot Treffer nur mit und sperrt keine Adressen. Setz UWULOCK_TRUSTED_PROXIES auf deinen Reverse-Proxy, damit Sperren greifen.": "Forwarded addresses are believed from every sender because no trusted proxy is set. So the honeypot only records hits and blocks no addresses. Set UWULOCK_TRUSTED_PROXIES to your reverse proxy so blocks take effect."
 }

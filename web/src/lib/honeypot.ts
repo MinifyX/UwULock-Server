@@ -67,6 +67,8 @@ export type HoneypotOverview = {
   traps: number;
   canaries: number;
   hits24h: number;
+  /** `forwardingUnchecked`: no trusted proxy is set, so the honeypot records but never blocks. */
+  warning: 'forwardingUnchecked' | null;
 };
 
 export type Decoy = {
