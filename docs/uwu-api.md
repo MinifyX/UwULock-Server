@@ -3388,6 +3388,36 @@ The client then saves the vault item itself:
 - for `login`, a login with `email` as the username, a generated password, and the server's
   address as the URI.
 
+**Marking the item (0.9.0-beta.1, review M6/L6).** So that any client can tell a canary item
+from an ordinary one, without the canary list and after the user edited it, the client writes
+into the item, encrypted like every other field:
+
+- a custom field (`fields[]`) with `type: 1` (hidden), `name: "uwulock-canary"` and `value` the
+  canary's `id` from the answer above. The server never sees it (the item is ciphertext); it is
+  only the client's own mark.
+- on every URI of the item (`login.uris[]`), `match: 5` ("Never"). Then no Bitwarden-compatible
+  client offers the item for autofill anywhere, on the vault's own sign-in page neither. This
+  holds for official clients and older UwULock builds that know nothing of canaries.
+- `reprompt: 1` as before.
+
+What a UwULock client does with it:
+
+- An item is a canary when it has a field named `uwulock-canary` (any type, value not empty),
+  or, for older items without the field, when a URI is a canary's `url` or the username is a
+  canary's `email` from `GET /uwu/v1/honeypot/canaries`. The field wins: it survives edits,
+  restarts of the extension's service worker and a failed list request.
+- A canary item is never filled, never suggested, never offered for passkeys or TOTP, and is
+  shown with a canary badge. Copying needs the reprompt.
+- When the user deletes a canary item (to the trash and from it), the client deletes the canary
+  with `DELETE /uwu/v1/honeypot/canaries/{value of the field}`; 404 is fine (already gone).
+- When the user removes the field by hand, the item is an ordinary item from then on; the
+  canary stays on the server until the user deletes it in the canary list.
+- Items made before this change can be marked when they are next saved: when the list says the
+  item is a canary (by `url`/`email`), the client adds the field and sets `match: 5`.
+
+The server answers canaries as before; `id` is the value to keep. Nothing else in this section
+changes for clients.
+
 Errors:
 
 - 400 `invalid` for an unknown `type`;
