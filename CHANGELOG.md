@@ -3,6 +3,12 @@
 Each release gets a section here before its tag is pushed; CI copies the section into the GitHub
 release. Versions follow semver; `-beta.N` versions are pre-releases.
 
+## 0.9.0-beta.2
+
+- Container image on the current distroless base (OpenSSL 3.5.10, zstd security update). 0.9.0-beta.1
+  was tagged but its image stopped at the vulnerability scan and was never published; this release
+  contains everything listed for 0.9.0-beta.1 below.
+
 ## 0.9.0-beta.1
 
 - Honeypot (switch `honeypot`, sign-in group, off by default; [docs/honeypot.md](docs/honeypot.md)):
