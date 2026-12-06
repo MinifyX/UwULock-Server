@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { listen } from '../../lib/events';
 import { errorText } from '../../lib/errors';
 import {
@@ -18,7 +18,7 @@ import { bytes, when } from '../../lib/format';
 import { t, useLanguage } from '../../lib/i18n';
 import { domainOf, type SendDomain } from '../../lib/links';
 import { toast } from '../../lib/toast';
-import { Button, Icon, ICONS, IconButton } from '@uwusuite/design';
+import { Button, Icon, ICONS, IconButton, UploadButton } from '@uwusuite/design';
 import { NyuScene } from '../nyu/scenes';
 import { Modal } from '../Modal';
 import { listbox } from '../listbox';
@@ -367,7 +367,6 @@ function SendEditor({
   const [emails, setEmails] = useState(send?.emails.join(', ') ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const input = useRef<HTMLInputElement>(null);
   const mailOk = useFeature('send-emails');
   // A new Send starts on the account's default domain, which the server gives it anyway.
   const fallback = useDefaultSendDomain(!send && domains.length > 0);
@@ -498,15 +497,12 @@ function SendEditor({
         ) : (
           <div className="field">
             <span>{t('Datei')}</span>
-            <input
-              ref={input}
-              type="file"
-              hidden
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            <UploadButton
+              onFiles={([picked]) => setFile(picked ?? null)}
+              status={busy && file ? 'uploading' : 'idle'}
+              fileName={file?.name}
+              label={file ? `${file.name} (${bytes(file.size)})` : t('Datei wählen …')}
             />
-            <Button icon={ICONS.upload} onClick={() => input.current?.click()}>
-              {file ? `${file.name} (${bytes(file.size)})` : t('Datei wählen …')}
-            </Button>
           </div>
         )}
         <div className="field-pair">

@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Button, SettingRow } from '@uwusuite/design';
+import { Button, SettingRow, UploadButton } from '@uwusuite/design';
 import { importVault } from '../../lib/account';
 import { syncNow } from '../../lib/api';
 import { errorText } from '../../lib/errors';
@@ -18,7 +18,7 @@ import { checkFileSize } from '../../lib/import/limits';
 import { ItemType } from '../../lib/import/types';
 import { Modal } from '../Modal';
 import { PasswordInput } from '../PasswordInput';
-import { ResultLine, type Result } from './controls';
+import { ResultLine, useUploadStatus, type Result } from './controls';
 
 /** The preview lists this many items; more would only slow the page down. */
 const LIST_LIMIT = 500;
@@ -41,13 +41,15 @@ export function ImportSettings() {
   const [result, setResult] = useState<Result>(null);
   const [locked, setLocked] = useState<ImportFile | null>(null);
   const [parsed, setParsed] = useState<Parsed | null>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const [status, setStatus] = useUploadStatus();
+  const [fileName, setFileName] = useState('');
 
   const pick = async (chosen: File | undefined) => {
-    if (input.current) input.current.value = '';
     if (!chosen) return;
     setResult(null);
     setBusy(true);
+    setFileName(chosen.name);
+    setStatus('uploading');
     try {
       // Before the file is read into memory at all.
       checkFileSize(chosen.size);
@@ -57,8 +59,10 @@ export function ImportSettings() {
       } else {
         setParsed(await readImport(file, source));
       }
+      setStatus('done');
     } catch (e) {
       setResult({ tone: 'error', text: errorText(e) });
+      setStatus('error');
     } finally {
       setBusy(false);
     }
@@ -92,16 +96,14 @@ export function ImportSettings() {
               </option>
             ))}
           </select>
-          <input
-            ref={input}
-            type="file"
+          <UploadButton
+            onFiles={([file]) => void pick(file)}
+            status={status}
+            fileName={fileName}
+            label={t('Datei wählen …')}
+            error={result?.tone === 'error' ? result.text : undefined}
             accept={ACCEPT}
-            hidden
-            onChange={(e) => void pick(e.target.files?.[0])}
           />
-          <Button onClick={() => input.current?.click()} disabled={busy}>
-            {busy ? t('Liest …') : t('Datei wählen …')}
-          </Button>
         </div>
       </SettingRow>
       <ResultLine result={result} />

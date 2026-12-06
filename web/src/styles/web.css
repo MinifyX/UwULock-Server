@@ -897,10 +897,6 @@ a {
 }
 
 .attachment-add {
-  margin-left: calc(-1 * var(--uwu-space-3));
-}
-
-.attachment-add {
   padding-block: var(--uwu-space-1);
 }
 

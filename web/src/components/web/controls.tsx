@@ -1,5 +1,5 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import { Button } from '@uwusuite/design';
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { Button, type UploadStatus } from '@uwusuite/design';
 import { errorText } from '../../lib/errors';
 import { t, useLanguage } from '../../lib/i18n';
 import { Modal } from '../Modal';
@@ -9,6 +9,17 @@ import { PasswordInput } from '../PasswordInput';
 export { radioArrows, radioTab } from '../ui';
 
 export type Result = { tone: 'info' | 'error'; text: string } | null;
+
+/** An UploadButton's status: after "done" or "error" it goes back to "idle" by itself. */
+export function useUploadStatus() {
+  const [status, setStatus] = useState<UploadStatus>('idle');
+  useEffect(() => {
+    if (status !== 'done' && status !== 'error') return;
+    const timer = setTimeout(() => setStatus('idle'), 2500);
+    return () => clearTimeout(timer);
+  }, [status]);
+  return [status, setStatus] as const;
+}
 
 export function ResultLine({ result }: { result: Result }) {
   if (!result) return null;

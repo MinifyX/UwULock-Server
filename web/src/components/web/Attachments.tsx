@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Button, Icon, IconButton, ICONS } from '@uwusuite/design';
+import { useEffect, useState } from 'react';
+import { Button, Icon, IconButton, ICONS, UploadButton } from '@uwusuite/design';
 import { errorText } from '../../lib/errors';
 import {
   addAttachment,
@@ -12,7 +12,7 @@ import { bytes } from '../../lib/format';
 import { t, useLanguage } from '../../lib/i18n';
 import { toast } from '../../lib/toast';
 import { Modal } from '../Modal';
-import { save } from './controls';
+import { save, useUploadStatus } from './controls';
 
 /**
  * An item's files: each encrypted in the browser before it goes up, and opened in the browser
@@ -32,7 +32,9 @@ export function Attachments({
   const [list, setList] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Attachment | null>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const [upload, setUpload] = useUploadStatus();
+  const [uploading, setUploading] = useState('');
+  const [failure, setFailure] = useState<string>();
 
   useEffect(() => {
     attachmentsOf(itemId).then(setList, () => setList([]));
@@ -40,14 +42,18 @@ export function Attachments({
 
   const add = async (file: File) => {
     setBusy(t('Verschlüsselt und lädt „{name}“ hoch …', { name: file.name }));
+    setUploading(file.name);
+    setUpload('uploading');
     try {
       await addAttachment(itemId, file);
+      setUpload('done');
       toast(t('Angehängt ✧'));
     } catch (e) {
+      setFailure(errorText(e));
+      setUpload('error');
       toast(errorText(e), 'error');
     } finally {
       setBusy(null);
-      if (input.current) input.current.value = '';
     }
   };
 
@@ -113,23 +119,14 @@ export function Attachments({
       )}
       {editable && (
         <div className="attachment-add">
-          <input
-            ref={input}
-            type="file"
-            hidden
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void add(file);
-            }}
+          <UploadButton
+            onFiles={([file]) => file && void add(file)}
+            status={upload}
+            fileName={uploading}
+            label={t('Datei anhängen …')}
+            error={failure}
+            disabled={Boolean(busy) && upload !== 'uploading'}
           />
-          <Button
-            variant="ghost"
-            disabled={Boolean(busy)}
-            onClick={() => input.current?.click()}
-            icon={ICONS.attachment}
-          >
-            {t('Datei anhängen …')}
-          </Button>
         </div>
       )}
       {deleting && (
