@@ -123,7 +123,7 @@ try {
     buffer: Buffer.from('Papier nachfüllen ✧'),
   });
   await nyu.getByText('Angehängt ✧').waitFor({ timeout: 30000 });
-  await nyu.locator('.detail').getByText('handbuch.txt').waitFor();
+  await nyu.locator('.detail').getByText('handbuch.txt', { exact: true }).waitFor();
   await snap(nyu, 'attachment');
   const handbook = await downloaded(nyu, () =>
     nyu.getByRole('button', { name: 'handbuch.txt herunterladen' }).click(),
