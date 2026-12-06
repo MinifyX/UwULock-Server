@@ -176,7 +176,7 @@ async fn prelogin(server: &TestServer, email: &str) -> Value {
 
 #[tokio::test]
 async fn a_trap_answers_like_an_unknown_address_and_blocks() {
-    let server = TestServer::new().await.behind_proxy();
+    let server = TestServer::new().await.behind_listed_proxy();
     let admin = server.admin().await;
     let made = server
         .call("POST", &format!("{ADMIN}/traps"), Some(&admin.token), json!({ "email": "root@example.com" }))
@@ -206,7 +206,7 @@ async fn a_trap_answers_like_an_unknown_address_and_blocks() {
 
 #[tokio::test]
 async fn a_canary_login_spares_its_owner_and_tells_them() {
-    let server = TestServer::new().await.behind_proxy();
+    let server = TestServer::new().await.behind_listed_proxy();
     let alice = server.account("alice@example.com").await;
     let email = canary(&server, &alice.token, "login").await["email"].as_str().unwrap().to_string();
     // Alice logs in from 198.51.100.20; a try on her canary from there does not block it.
@@ -222,7 +222,7 @@ async fn a_canary_login_spares_its_owner_and_tells_them() {
     assert!(hit.blocked && !hit.spared);
 
     let notices = server.state.store.notices(&alice.id, None, 10).await.unwrap();
-    assert_eq!(notices.iter().filter(|notice| notice.kind == "canaryTriggered").count(), 2);
+    assert_eq!(notices.iter().filter(|notice| notice.kind == "canaryTriggered").count(), 1, "one an hour");
     let list = json(server.call("GET", CANARIES, Some(&alice.token), json!(null)).await).await;
     assert_eq!(list["data"][0]["hits"], 2);
 }
@@ -296,7 +296,7 @@ async fn a_decoy_lives_in_its_sandbox() {
     let hit = wait_for_hits(&server, "decoy", 1).await.remove(0);
     assert_eq!((hit.event.as_str(), hit.ip.as_deref()), ("login", Some("203.0.113.40")));
     assert_eq!(hit.target.as_str(), made["id"].as_str().unwrap());
-    // A blocked address still gets in: the decoy goes on looking real.
+    assert!(!hit.blocked, "a decoy's hit blocks nothing (M2)");
     let token = decoy_login(&server, "203.0.113.40").await;
     let id = made["id"].as_str().unwrap().to_string();
     for _ in 0..500 {
@@ -393,7 +393,7 @@ async fn link_page(server: &TestServer, ip: &str, path: &str, language: &str) ->
 
 #[tokio::test]
 async fn a_link_canary_is_opened_and_filled_in() {
-    let server = TestServer::new().await.behind_proxy();
+    let server = TestServer::new().await.behind_listed_proxy();
     let alice = server.account("alice@example.com").await;
     let link = canary(&server, &alice.token, "link").await;
     let path = link["url"].as_str().unwrap().trim_start_matches("https://vault.example.com").to_string();
@@ -407,6 +407,7 @@ async fn a_link_canary_is_opened_and_filled_in() {
     let hit = wait_for_hits(&server, "canary", 1).await.remove(0);
     assert_eq!((hit.event.as_str(), hit.ip.as_deref()), ("opened", Some("203.0.113.31")));
     assert_eq!(hit.target, link["id"].as_str().unwrap());
+    assert!(!hit.blocked, "opening the page never blocks (H1)");
 
     let request = axum::http::Request::post(&path)
         .header("content-type", "application/x-www-form-urlencoded")
@@ -423,6 +424,7 @@ async fn a_link_canary_is_opened_and_filled_in() {
     let hit = wait_for_hits(&server, "canary", 2).await.remove(0);
     assert_eq!((hit.event.as_str(), hit.username.as_deref()), ("submitted", Some("thief@example.net")));
     assert!(!format!("{hit:?}").contains("hunter2"), "the password is never kept");
+    assert!(hit.blocked, "sent from the page itself");
 }
 
 #[tokio::test]
@@ -448,4 +450,96 @@ async fn the_link_page_is_limited_and_switched() {
 
     server.switch(Feature::Honeypot, false);
     assert_eq!(link_page(&server, "203.0.113.43", &path, "en").await.0, StatusCode::NOT_FOUND);
+}
+
+/// The link canary's form sent from `ip` with `headers`; the hit it makes.
+async fn submit_link(server: &TestServer, path: &str, ip: &str, headers: &[(&str, &str)], count: usize) -> Hit {
+    let mut request = axum::http::Request::post(path)
+        .header("content-type", "application/x-www-form-urlencoded")
+        .header("x-forwarded-for", ip);
+    for (name, value) in headers {
+        request = request.header(*name, *value);
+    }
+    let response =
+        server.send(request.body(axum::body::Body::from("username=a%40example.net&password=x")).unwrap()).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    wait_for_hits(server, "canary", count).await.remove(0)
+}
+
+#[tokio::test]
+async fn a_form_sent_from_another_site_blocks_nothing() {
+    let server = TestServer::new().await.behind_listed_proxy();
+    let alice = server.account("alice@example.com").await;
+    let link = canary(&server, &alice.token, "link").await;
+    let path = link["url"].as_str().unwrap().trim_start_matches("https://vault.example.com").to_string();
+
+    let hit = submit_link(&server, &path, "203.0.113.70", &[("origin", "https://elsewhere.example.net")], 1).await;
+    assert!(!hit.blocked, "another site's form (H2)");
+    let hit = submit_link(&server, &path, "203.0.113.71", &[("sec-fetch-site", "cross-site")], 2).await;
+    assert!(!hit.blocked);
+    let own = [("origin", "https://vault.example.com"), ("sec-fetch-site", "same-origin")];
+    let hit = submit_link(&server, &path, "203.0.113.72", &own, 3).await;
+    assert!(hit.blocked);
+}
+
+#[tokio::test]
+async fn some_addresses_are_never_blocked() {
+    let server = TestServer::new().await.behind_listed_proxy();
+    let alice = server.account("alice@example.com").await;
+    let link = canary(&server, &alice.token, "link").await;
+    let path = link["url"].as_str().unwrap().trim_start_matches("https://vault.example.com").to_string();
+    // A real login from 198.51.100.80 spares its whole network, whoever it was.
+    let form = login_form("alice@example.com", "d3");
+    assert_eq!(server.form_from("198.51.100.80", "/identity/connect/token", &form).await.status(), StatusCode::OK);
+    server.state.settings.write().admin_networks = vec!["203.0.113.0/28".into()];
+
+    for (count, ip) in ["10.1.2.3", "192.168.1.9", "fd00::5", "203.0.113.5", "198.51.100.80"].iter().enumerate() {
+        let hit = submit_link(&server, &path, ip, &[], count + 1).await;
+        assert!(!hit.blocked, "{ip}");
+    }
+    let hit = submit_link(&server, &path, "203.0.113.90", &[], 6).await;
+    assert!(hit.blocked, "outside the admin networks");
+}
+
+#[tokio::test]
+async fn an_ipv6_hit_blocks_its_network() {
+    let server = TestServer::new().await.behind_listed_proxy();
+    let admin = server.admin().await;
+    server.call("POST", &format!("{ADMIN}/traps"), Some(&admin.token), json!({ "email": "root@example.com" })).await;
+    login_answer(&server, "2001:db8:1:2::5", "root@example.com").await;
+    assert!(wait_for_hits(&server, "trap", 1).await[0].blocked);
+    let blocks = server.state.store.ip_blocks().await.unwrap();
+    assert!(blocks.iter().any(|block| block.network == "2001:db8:1:2::/64"), "{blocks:?}");
+    let next =
+        server.form_from("2001:db8:1:2::99", "/identity/connect/token", &login_form("a@example.com", "d1")).await;
+    assert_eq!(json(next).await["code"], "ip_blocked");
+    let (status, _) = login_answer(&server, "2001:db8:1:3::5", "a@example.com").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "the next /64 is not");
+}
+
+#[tokio::test]
+async fn with_any_proxy_believed_a_hit_only_counts() {
+    let server = TestServer::new().await.behind_proxy();
+    let admin = server.admin().await;
+    server.call("POST", &format!("{ADMIN}/traps"), Some(&admin.token), json!({ "email": "root@example.com" })).await;
+    login_answer(&server, "203.0.113.9", "root@example.com").await;
+    assert!(!wait_for_hits(&server, "trap", 1).await[0].blocked, "anybody could name any address (L1)");
+    let overview = json(server.call("GET", ADMIN, Some(&admin.token), json!(null)).await).await;
+    assert_eq!(overview["warning"], "forwardingUnchecked");
+
+    let server = TestServer::new().await.behind_listed_proxy();
+    let admin = server.admin().await;
+    let overview = json(server.call("GET", ADMIN, Some(&admin.token), json!(null)).await).await;
+    assert_eq!(overview["warning"], Value::Null);
+}
+
+#[test]
+fn what_a_hit_keeps() {
+    assert_eq!(printable("ro\u{202e}ot\u{200b}@exa\u{0}mple.com\u{feff}", 256), "root@example.com");
+    assert_eq!(printable("abcdef", 3), "abc");
+    let honeypot = Honeypot::default();
+    assert!((0..120).all(|_| honeypot.hits.take(0)));
+    assert!(!honeypot.hits.take(0), "beyond 120 at once hits are dropped (M4)");
+    assert!(honeypot.notices.take("c1".into()) && !honeypot.notices.take("c1".into()));
+    assert!(honeypot.notices.take("c2".into()));
 }

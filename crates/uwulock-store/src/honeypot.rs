@@ -6,6 +6,11 @@ use rusqlite::{OptionalExtension, params};
 
 /// The most actions kept per decoy; the oldest go.
 const MOST_ACTIONS: i64 = 10_000;
+/// The hits kept: the newest 100 000 (§25.2); older ones go, a hundred at a time.
+#[cfg(not(test))]
+const MOST_HITS: i64 = 100_000;
+#[cfg(test)]
+const MOST_HITS: i64 = 150;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Decoy {
@@ -364,7 +369,7 @@ impl Store {
 
     pub async fn add_honeypot_hit(&self, hit: Hit) -> Result<i64> {
         self.sqlite_write(move |tx| {
-            tx.query_row(
+            let id: i64 = tx.query_row(
                 "INSERT INTO honeypot_hits (time, kind, event, target, target_email, owner, ip, user_agent, client_name, \
                  client_version, device_name, device_type, username, blocked, spared) \
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15) RETURNING id",
@@ -386,7 +391,15 @@ impl Store {
                     hit.spared
                 ],
                 |row| row.get(0),
-            )
+            )?;
+            if id % 100 == 0 {
+                tx.execute(
+                    "DELETE FROM honeypot_hits WHERE id <= coalesce((SELECT id FROM honeypot_hits \
+                     ORDER BY id DESC LIMIT 1 OFFSET ?1), 0)",
+                    [MOST_HITS],
+                )?;
+            }
+            Ok(id)
         })
         .await
     }
@@ -480,17 +493,19 @@ impl Store {
 
     // ── What a hit does ──
 
-    /// Whether `user_id` logged in from `ip` since `since`: a login event, or a device last seen
-    /// there.
-    pub async fn logged_in_from(&self, user_id: &str, ip: &str, since: &str) -> Result<bool> {
-        let (user_id, ip, since) = (user_id.to_string(), ip.to_string(), since.to_string());
+    /// The addresses real logins came from since `since` (only `user_id`'s, when given): login
+    /// events and devices last seen there. A hit from one of them never blocks.
+    pub async fn login_ips(&self, user_id: Option<&str>, since: &str) -> Result<Vec<String>> {
+        let (user_id, since) = (user_id.map(str::to_string), since.to_string());
         self.sqlite_read(move |conn| {
-            conn.query_row(
-                "SELECT EXISTS (SELECT 1 FROM events WHERE kind = 'login' AND user_id = ?1 AND ip = ?2 AND time > ?3) \
-                 OR EXISTS (SELECT 1 FROM devices WHERE user_id = ?1 AND last_ip = ?2 AND last_seen > ?3)",
-                [user_id, ip, since],
-                |row| row.get(0),
-            )
+            let mut statement = conn.prepare(
+                "SELECT ip FROM events WHERE kind = 'login' AND time > ?2 AND ip IS NOT NULL \
+                 AND (?1 IS NULL OR user_id = ?1) \
+                 UNION SELECT last_ip FROM devices WHERE last_seen > ?2 AND last_ip IS NOT NULL \
+                 AND (?1 IS NULL OR user_id = ?1)",
+            )?;
+            let rows = statement.query_map(params![user_id, since], |row| row.get(0))?;
+            rows.collect()
         })
         .await
     }
@@ -579,5 +594,20 @@ mod tests {
                 .unwrap();
         }
         assert_eq!(store.honeypot_actions(Some("d".into()), None, 10).await.unwrap().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn hits_are_capped() {
+        let (_dir, store) = store();
+        for _ in 0..200 {
+            store.add_honeypot_hit(Hit { kind: "trap".into(), target: "t".into(), ..Hit::default() }).await.unwrap();
+        }
+        assert_eq!(store.honeypot_hits(None, None, None, 500).await.unwrap().len() as i64, MOST_HITS);
+    }
+
+    #[tokio::test]
+    async fn login_ips_are_read() {
+        let (_dir, store) = store();
+        assert!(store.login_ips(None, &clock::in_seconds(-60)).await.unwrap().is_empty());
     }
 }

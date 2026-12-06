@@ -62,6 +62,15 @@ impl Blocks {
         }
     }
 
+    /// A block written by the server itself (a honeypot hit), without reading them all again.
+    pub fn add(&self, network: IpNetwork, expires: i64) {
+        let mut list = self.list.write();
+        list.retain(|(old, until)| *old != network || until.is_none_or(|until| until > expires));
+        if !list.iter().any(|(old, _)| *old == network) {
+            list.push((network, Some(expires)));
+        }
+    }
+
     /// Whether `ip` is blocked right now.
     pub fn blocks(&self, ip: IpAddr) -> bool {
         let now = now_seconds();

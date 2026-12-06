@@ -11,8 +11,10 @@ use crate::auth::{Admin, Session};
 use crate::errors::{ApiError, ApiResult};
 use crate::identity::LoginClient;
 use crate::limits::Limiter;
+use crate::networks::IpNetwork;
 use crate::{AppState, Feature};
 use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, header};
 use axum::routing::{delete, get, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
@@ -54,6 +56,10 @@ pub struct Honeypot {
     per_ip: Limiter<IpAddr>,
     /// `/r/` pages from one address: 30 a minute.
     pages: Limiter<IpAddr>,
+    /// Hits written, from everywhere: 120 at once, then 2 a second. More are dropped.
+    hits: Limiter<u8>,
+    /// Notices per canary: one an hour; the hits are all kept.
+    notices: Limiter<String>,
 }
 
 impl Default for Honeypot {
@@ -65,6 +71,8 @@ impl Default for Honeypot {
             per_decoy: Limiter::new(120, Duration::from_millis(500)),
             per_ip: Limiter::new(300, Duration::from_millis(200)),
             pages: Limiter::new(30, Duration::from_secs(2)),
+            hits: Limiter::new(120, Duration::from_millis(500)),
+            notices: Limiter::new(1, Duration::from_secs(3600)),
         }
     }
 }
@@ -288,6 +296,8 @@ async fn overview_json(state: &AppState) -> ApiResult<Value> {
         "traps": counts.traps,
         "canaries": counts.canaries,
         "hits24h": counts.hits,
+        // Hits block nothing while every peer may say where a request comes from (L1).
+        "warning": forwarding_unchecked(state).then_some("forwardingUnchecked"),
     }))
 }
 
@@ -474,6 +484,13 @@ async fn actions(State(state): State<AppState>, admin: Admin, Query(page): Query
 
 // ── Hits ──────────────────────────────────────────────────
 
+/// `text` without control and invisible formatting characters (bidi overrides, zero widths),
+/// at most `most` characters: what a hit keeps of what a client sent.
+pub(crate) fn printable(text: &str, most: usize) -> String {
+    let invisible = |char: char| matches!(char, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}');
+    text.chars().filter(|char| !char.is_control() && !invisible(*char)).take(most).collect()
+}
+
 /// A hit, without what [`record_hit`] works out.
 pub(crate) fn hit(kind: &str, event: &str, target: &str, client: LoginClient, username: Option<String>) -> Hit {
     Hit {
@@ -484,30 +501,96 @@ pub(crate) fn hit(kind: &str, event: &str, target: &str, client: LoginClient, us
         client_name: client.name,
         client_version: client.version,
         device_name: client.device_name,
-        username: username.map(|name| name.chars().filter(|char| !char.is_control()).take(256).collect()),
+        username: username.map(|name| printable(&name, 256)),
         ..Hit::default()
     }
 }
 
-/// What a hit does (§25.2): the address is blocked for real accounts (unless a canary's owner
-/// logged in from it lately), the hit is kept, and a canary's owner gets a notice. Called after
-/// the answer is made.
-pub(crate) async fn record_hit(state: &AppState, mut hit: Hit, ip: IpAddr, owner: Option<&User>) {
+/// Whether `headers` show a request a browser made for another site (H2): `Sec-Fetch-Site`
+/// says so, or an `Origin` that is not this server's. Without both it is a client of its own.
+pub(crate) fn from_elsewhere(state: &AppState, headers: &HeaderMap) -> bool {
+    let site = headers.get("sec-fetch-site").and_then(|value| value.to_str().ok());
+    if site.is_some_and(|site| site.eq_ignore_ascii_case("cross-site") || site.eq_ignore_ascii_case("same-site")) {
+        return true;
+    }
+    let own = state.config.public.trim_end_matches('/');
+    headers.get(header::ORIGIN).is_some_and(|origin| origin.to_str().map_or(true, |origin| origin != own))
+}
+
+/// Whether any client may say where a request comes from: forwarding is believed and no proxy
+/// is listed (L1). A hit then blocks nothing, or anybody could have any address blocked.
+fn forwarding_unchecked(state: &AppState) -> bool {
+    state.config.trust_forwarded && state.config.trusted_proxies.is_empty()
+}
+
+/// An address on this network or this machine, never blocked by a hit.
+fn is_local(ip: IpAddr) -> bool {
+    match ip.to_canonical() {
+        IpAddr::V4(v4) => v4.is_private() || v4.is_loopback() || v4.is_link_local() || v4.is_unspecified(),
+        IpAddr::V6(v6) => v6.is_loopback() || v6.is_unspecified() || v6.is_unique_local() || v6.is_unicast_link_local(),
+    }
+}
+
+/// Whether a real login (of `user_id`, or of anybody) came from `ip` in the last 30 days: from
+/// the same IPv4 address, or the same IPv6 /64. Unsure counts as yes.
+async fn logged_in_near(state: &AppState, user_id: Option<&str>, ip: IpAddr) -> bool {
+    let since = clock::in_seconds(-30 * 24 * 3600);
+    let network = crate::limits::network_of(ip.to_canonical());
+    match state.store.login_ips(user_id, &since).await {
+        Ok(ips) => ips
+            .iter()
+            .filter_map(|known| known.parse::<IpAddr>().ok())
+            .any(|known| crate::limits::network_of(known.to_canonical()) == network),
+        Err(error) => {
+            tracing::warn!(%error, "the addresses of real logins could not be read");
+            true
+        }
+    }
+}
+
+/// Whether a hit from `ip` may block it (§25.2): never with forwarding unchecked, never an
+/// address of the admin networks (when there are any) or of the LAN, and never one a real
+/// account logged in from in the last 30 days.
+async fn may_block(state: &AppState, ip: IpAddr) -> bool {
+    let admin_networks = state.settings().admin_networks;
+    !forwarding_unchecked(state)
+        && !is_local(ip)
+        && !(admin_networks.iter().any(|entry| !entry.trim().is_empty())
+            && crate::networks::allowed(&admin_networks, ip))
+        && !logged_in_near(state, None, ip).await
+}
+
+/// What a blocked hit blocks: an IPv4 address, or the /64 of an IPv6 address.
+fn block_network(ip: IpAddr) -> IpNetwork {
+    let ip = ip.to_canonical();
+    let prefix = if ip.is_ipv4() { 32 } else { 64 };
+    IpNetwork::parse(&format!("{}/{prefix}", crate::limits::network_of(ip))).expect("an address with its prefix")
+}
+
+/// What a hit does (§25.2): the address is blocked for real accounts when `blockable` (a request
+/// of the attacker's own, not one a browser made for another site) and [`may_block`] lets it
+/// (and a canary's owner did not log in from its network lately), the hit is kept, and a
+/// canary's owner gets a notice, at most one an hour per canary. Called after the answer is
+/// made. Beyond 120 hits at once, more are dropped.
+pub(crate) async fn record_hit(state: &AppState, mut hit: Hit, ip: IpAddr, owner: Option<&User>, blockable: bool) {
+    if !state.honeypot.hits.take(0) {
+        return tracing::warn!(kind = hit.kind, %ip, "a honeypot hit was dropped: too many at once");
+    }
     let settings = state.settings().honeypot;
-    let address = ip.to_string();
-    hit.ip = Some(address.clone());
+    hit.ip = Some(ip.to_string());
     if let Some(owner) = owner {
         hit.owner = Some(owner.id.clone());
         // Unsure counts as spared: never lock the owner out by mistake.
-        hit.spared =
-            state.store.logged_in_from(&owner.id, &address, &clock::in_seconds(-30 * 24 * 3600)).await.unwrap_or(true);
+        hit.spared = logged_in_near(state, Some(&owner.id), ip).await;
     }
-    if settings.block_ips && !hit.spared {
-        let expires = clock::in_seconds(i64::from(settings.block_days) * 24 * 3600);
-        match state.store.honeypot_block(&address, &format!("honeypot: {}", hit.kind), &expires).await {
+    if settings.block_ips && blockable && !hit.spared && may_block(state, ip).await {
+        let network = block_network(ip);
+        let seconds = i64::from(settings.block_days) * 24 * 3600;
+        let reason = format!("honeypot: {}", hit.kind);
+        match state.store.honeypot_block(&network.to_string(), &reason, &clock::in_seconds(seconds)).await {
             Ok(blocked) => {
                 hit.blocked = blocked;
-                state.blocks.reload(&state.store).await;
+                state.blocks.add(network, crate::auth::now_seconds() + seconds);
             }
             Err(error) => tracing::warn!(%error, "a honeypot block could not be written"),
         }
@@ -516,7 +599,7 @@ pub(crate) async fn record_hit(state: &AppState, mut hit: Hit, ip: IpAddr, owner
     if let Err(error) = state.store.add_honeypot_hit(hit.clone()).await {
         tracing::warn!(%error, "a honeypot hit could not be written");
     }
-    if let Some(owner) = owner {
+    if let Some(owner) = owner.filter(|_| state.honeypot.notices.take(hit.target.clone())) {
         let detail = json!({
             "canary": hit.target,
             "type": if hit.event == "login" { "login" } else { "link" },
@@ -528,22 +611,31 @@ pub(crate) async fn record_hit(state: &AppState, mut hit: Hit, ip: IpAddr, owner
 }
 
 /// A canary's hit: with its owner, who gets the notice.
-pub(crate) async fn canary_hit(state: &AppState, canary: &Canary, mut hit: Hit, ip: IpAddr) {
+pub(crate) async fn canary_hit(state: &AppState, canary: &Canary, mut hit: Hit, ip: IpAddr, blockable: bool) {
     hit.kind = "canary".into();
     hit.target = canary.id.clone();
     hit.target_email = canary.email.clone();
     match state.store.user(&canary.user_id).await {
-        Ok(owner) => record_hit(state, hit, ip, owner.as_ref()).await,
+        Ok(owner) => record_hit(state, hit, ip, owner.as_ref(), blockable).await,
         Err(error) => tracing::warn!(%error, "a canary's owner could not be read"),
     }
 }
 
 /// A password login on `username`: a hit when it is a trap address. The answer does not wait,
-/// and stays that of an unknown address.
-pub(crate) fn trap_attempt(state: &AppState, ip: IpAddr, username: &str, client: LoginClient, device_type: i64) {
+/// and stays that of an unknown address. Called after the login limits, so a flood of tries is
+/// refused before it gets here (M4).
+pub(crate) fn trap_attempt(
+    state: &AppState,
+    ip: IpAddr,
+    headers: &HeaderMap,
+    username: &str,
+    client: LoginClient,
+    device_type: i64,
+) {
     if !state.feature(Feature::Honeypot) {
         return;
     }
+    let blockable = !from_elsewhere(state, headers);
     let (state, username) = (state.clone(), username.to_string());
     tokio::spawn(async move {
         let trap = match state.store.honeypot_trap_by_email(&username).await {
@@ -556,11 +648,11 @@ pub(crate) fn trap_attempt(state: &AppState, ip: IpAddr, username: &str, client:
         found.target_email = Some(trap.email.clone());
         match trap.canary {
             Some(canary) => match state.store.honeypot_canary(&canary).await {
-                Ok(Some(canary)) => canary_hit(&state, &canary, found, ip).await,
+                Ok(Some(canary)) => canary_hit(&state, &canary, found, ip, blockable).await,
                 Ok(None) => {}
                 Err(error) => tracing::warn!(%error, "a canary could not be read"),
             },
-            None => record_hit(&state, found, ip, None).await,
+            None => record_hit(&state, found, ip, None, blockable).await,
         }
     });
 }

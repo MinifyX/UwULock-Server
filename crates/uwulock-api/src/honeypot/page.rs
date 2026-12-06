@@ -1,7 +1,7 @@
 //! A link canary's page, `/r/<token>` (docs/uwu-api.md §25.4): a plain sign-in page, the same for
 //! every token of a canary's form. Only a real canary's token makes a hit.
 
-use super::{canary_hit, hit};
+use super::{canary_hit, from_elsewhere, hit, printable};
 use crate::identity::{LoginClient, TokenForm};
 use crate::{AppState, Feature};
 use axum::body::Bytes;
@@ -42,12 +42,15 @@ async fn answer(state: &AppState, token: &str, request: Request, event: &str, fo
             let bytes: Bytes = axum::body::to_bytes(body, 64 * 1024).await.unwrap_or_default();
             url::form_urlencoded::parse(&bytes)
                 .find(|(key, _)| key == "username")
-                .map(|(_, value)| value.chars().filter(|char| !char.is_control()).take(200).collect::<String>())
+                .map(|(_, value)| printable(&value, 200))
         }
     } else {
         None
     };
     let ip = crate::auth::client_ip(&parts, &state.config);
+    // Opening the page never blocks (a link anybody may be sent); the form blocks only when sent
+    // from this page itself, not from another site's (H1, H2).
+    let blockable = form && !from_elsewhere(state, &parts.headers);
     if state.honeypot.pages.check(ip) {
         let (state, token, event) = (state.clone(), token.to_string(), event.to_string());
         let client = LoginClient::new(&parts.headers, &TokenForm::new(HashMap::new()));
@@ -55,7 +58,7 @@ async fn answer(state: &AppState, token: &str, request: Request, event: &str, fo
             match state.store.honeypot_canary_by_token(crate::auth::sha256(token.as_bytes())).await {
                 Ok(Some(canary)) if canary.kind == "link" => {
                     let found = hit("canary", &event, &canary.id, client, username);
-                    canary_hit(&state, &canary, found, ip).await;
+                    canary_hit(&state, &canary, found, ip, blockable).await;
                 }
                 Ok(_) => {}
                 Err(error) => tracing::warn!(%error, "a canary could not be read"),

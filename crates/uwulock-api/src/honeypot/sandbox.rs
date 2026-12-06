@@ -430,7 +430,7 @@ async fn serve(
                 let mut found = hit("decoy", "login", &decoy, client, Some(username.clone()));
                 found.target_email = Some(username);
                 found.device_type = device_type;
-                record_hit(&real, found, ip, None).await;
+                record_hit(&real, found, ip, None, false).await;
             }
         });
     }

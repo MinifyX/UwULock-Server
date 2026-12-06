@@ -136,6 +136,15 @@ impl TestServer {
         self
     }
 
+    /// Behind the listed proxy 192.0.2.1, which every request comes through. Call it last: the
+    /// other builders make a new router without the peer.
+    pub(crate) fn behind_listed_proxy(self) -> Self {
+        let mut server = self.behind_proxy().with_trusted_proxies(&["192.0.2.1"]);
+        let peer = axum::extract::ConnectInfo(std::net::SocketAddr::from(([192, 0, 2, 1], 443)));
+        server.router = server.router.layer(axum::Extension(peer));
+        server
+    }
+
     /// `method` with a JSON body and a token, from `ip` (behind a proxy it trusts).
     pub(crate) async fn call_from(
         &self,
