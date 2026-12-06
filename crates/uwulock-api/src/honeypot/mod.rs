@@ -52,6 +52,8 @@ pub struct Honeypot {
     per_decoy: Limiter<String>,
     /// Requests to the decoys from one address: 300 a minute.
     per_ip: Limiter<IpAddr>,
+    /// `/r/` pages from one address: 30 a minute.
+    pages: Limiter<IpAddr>,
 }
 
 impl Default for Honeypot {
@@ -62,6 +64,7 @@ impl Default for Honeypot {
             sandbox: Default::default(),
             per_decoy: Limiter::new(120, Duration::from_millis(500)),
             per_ip: Limiter::new(300, Duration::from_millis(200)),
+            pages: Limiter::new(30, Duration::from_secs(2)),
         }
     }
 }

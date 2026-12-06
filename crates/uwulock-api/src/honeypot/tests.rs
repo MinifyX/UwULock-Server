@@ -380,3 +380,72 @@ async fn a_decoy_has_its_limits() {
     let response = server.call("POST", &format!("{ADMIN}/decoys"), Some(&admin.token), too_big).await;
     assert_eq!(json(response).await["code"], "invalid");
 }
+
+async fn link_page(server: &TestServer, ip: &str, path: &str, language: &str) -> (StatusCode, String) {
+    let request = axum::http::Request::get(path)
+        .header("x-forwarded-for", ip)
+        .header("accept-language", language)
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let response = server.send(request).await;
+    (response.status(), text(response).await)
+}
+
+#[tokio::test]
+async fn a_link_canary_is_opened_and_filled_in() {
+    let server = TestServer::new().await.behind_proxy();
+    let alice = server.account("alice@example.com").await;
+    let link = canary(&server, &alice.token, "link").await;
+    let path = link["url"].as_str().unwrap().trim_start_matches("https://vault.example.com").to_string();
+
+    // A made-up token of the same form gets the same page, and no hit.
+    let (status, unknown) = link_page(&server, "203.0.113.30", &format!("/r/{}", "A".repeat(32)), "en").await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, page) = link_page(&server, "203.0.113.31", &path, "en-US,de;q=0.5").await;
+    assert_eq!((status, &page), (StatusCode::OK, &unknown));
+    assert!(page.contains(r#"<html lang="en">"#) && !page.contains("<script"));
+    let hit = wait_for_hits(&server, "canary", 1).await.remove(0);
+    assert_eq!((hit.event.as_str(), hit.ip.as_deref()), ("opened", Some("203.0.113.31")));
+    assert_eq!(hit.target, link["id"].as_str().unwrap());
+
+    let request = axum::http::Request::post(&path)
+        .header("content-type", "application/x-www-form-urlencoded")
+        .header("x-forwarded-for", "203.0.113.32")
+        .header("accept-language", "de-DE")
+        .body(axum::body::Body::from("username=thief%40example.net&password=hunter2-secret"))
+        .unwrap();
+    let response = server.send(request).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let csp = response.headers()["content-security-policy"].to_str().unwrap().to_string();
+    assert!(csp.starts_with("default-src 'none'"));
+    let page = text(response).await;
+    assert!(page.contains(r#"<html lang="de">"#) && page.contains("falsch"));
+    let hit = wait_for_hits(&server, "canary", 2).await.remove(0);
+    assert_eq!((hit.event.as_str(), hit.username.as_deref()), ("submitted", Some("thief@example.net")));
+    assert!(!format!("{hit:?}").contains("hunter2"), "the password is never kept");
+}
+
+#[tokio::test]
+async fn the_link_page_is_limited_and_switched() {
+    let server = TestServer::new().await.behind_proxy();
+    let alice = server.account("alice@example.com").await;
+    let link = canary(&server, &alice.token, "link").await;
+    let path = link["url"].as_str().unwrap().trim_start_matches("https://vault.example.com").to_string();
+
+    for _ in 0..30 {
+        link_page(&server, "203.0.113.40", &format!("/r/{}", "B".repeat(32)), "en").await;
+    }
+    let (status, _) = link_page(&server, "203.0.113.40", &path, "en").await;
+    assert_eq!(status, StatusCode::OK, "above the limit the page still shows");
+    link_page(&server, "203.0.113.41", &path, "en").await;
+    let hits = wait_for_hits(&server, "canary", 1).await;
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].ip.as_deref(), Some("203.0.113.41"));
+
+    // A file request's link is shorter and still the vault's own page.
+    let (_, file_request) = link_page(&server, "203.0.113.42", &format!("/r/{}", "C".repeat(22)), "en").await;
+    assert!(!file_request.contains(r#"<form method="post">"#));
+
+    server.switch(Feature::Honeypot, false);
+    assert_eq!(link_page(&server, "203.0.113.43", &path, "en").await.0, StatusCode::NOT_FOUND);
+}
