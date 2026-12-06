@@ -235,8 +235,9 @@ pub struct AppState {
     /// Addresses that may not log in.
     pub blocks: Arc<blocklist::Blocks>,
     /// Users whose security-notice mail failed: how often, and when to try again.
-    pub honeypot: Arc<honeypot::Honeypot>,
     pub notice_retries: Arc<parking_lot::Mutex<std::collections::HashMap<String, (u32, std::time::Instant)>>>,
+    /// The honeypot's decoys in their sandbox, and its limits.
+    pub honeypot: Arc<honeypot::Honeypot>,
 }
 
 impl AppState {
@@ -377,11 +378,8 @@ const VAULT_BODY_LIMIT: usize = 64 * 1024 * 1024;
 /// holding its connection for ever.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 
-pub fn router(state: AppState) -> Router {
-    // Served over https (by this server or a proxy in front), the browser is told to never try
-    // plain http for it again: a first visit by http is where a network could slip in a vault
-    // page of its own that reads the master password.
-    let https = state.config.public.starts_with("https://");
+/// The routes with their guards, without the outer layers: the honeypot's sandbox serves these too.
+pub(crate) fn app(state: AppState) -> Router {
     // The extras, each answered only while its switch is on (docs/features.md).
     let with = |routes: Router<AppState>, feature: Feature| features::only_with(routes, &state, feature);
     let whole_vault = Router::new()
@@ -458,7 +456,7 @@ pub fn router(state: AppState) -> Router {
         .merge(diagnosis::upload_routes())
         .merge(with(file_requests::upload_routes(), Feature::FileRequests))
         .layer(DefaultBodyLimit::disable());
-    let router = Router::new()
+    Router::new()
         .merge(quick)
         .merge(uploads)
         .fallback(web::fallback)
@@ -468,6 +466,16 @@ pub fn router(state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(state.clone(), blocklist::guard))
         .layer(axum::middleware::from_fn_with_state(state.clone(), metrics::track))
         .with_state(state)
+}
+
+pub fn router(state: AppState) -> Router {
+    // Served over https (by this server or a proxy in front), the browser is told to never try
+    // plain http for it again: a first visit by http is where a network could slip in a vault
+    // page of its own that reads the master password.
+    let https = state.config.public.starts_with("https://");
+    let router = app(state.clone())
+        // Outermost, so a decoy's request reaches the sandbox even from a blocked address.
+        .layer(axum::middleware::from_fn_with_state(state, honeypot::dispatch))
         // A vault is JSON, and JSON shrinks to a fraction of itself. Clients ask for gzip; brotli
         // for whoever says they take it. The web vault's files come compressed already.
         .layer(CompressionLayer::new().gzip(true).br(true).compress_when(

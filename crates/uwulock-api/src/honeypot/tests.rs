@@ -240,3 +240,143 @@ async fn switched_off_a_trap_is_nothing() {
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].ip.as_deref(), Some("203.0.113.10"));
 }
+
+const DECOY: &str = "ceo@example.com";
+
+fn decoy_seed() -> Value {
+    json!({
+        "email": DECOY,
+        "name": "The boss",
+        "note": "looks rich",
+        "kdf": 0,
+        "kdfIterations": 600000,
+        "masterPasswordHash": password_hash(DECOY),
+        "key": "2.userkey|userkey|userkey",
+        "keys": { "encryptedPrivateKey": "2.private|private|private", "publicKey": "MIIBpublic" },
+        "folders": [{ "id": "f1", "name": "2.work|a|b" }],
+        "ciphers": [
+            { "type": 1, "name": "2.bank|a|b", "folderId": "f1", "login": { "username": "2.u|a|b", "password": "2.p|a|b" } },
+            { "type": 2, "name": "2.note|a|b", "secureNote": { "type": 0 } },
+        ],
+    })
+}
+
+async fn decoy(server: &TestServer, admin: &Account) -> Value {
+    let made = server.call("POST", &format!("{ADMIN}/decoys"), Some(&admin.token), decoy_seed()).await;
+    assert_eq!(made.status(), StatusCode::OK);
+    json(made).await
+}
+
+async fn decoy_login(server: &TestServer, ip: &str) -> String {
+    let response = server.form_from(ip, "/identity/connect/token", &login_form(DECOY, "d9")).await;
+    assert_eq!(response.status(), StatusCode::OK, "{}", text(response).await);
+    json(response).await["access_token"].as_str().unwrap().to_string()
+}
+
+#[tokio::test]
+async fn a_decoy_lives_in_its_sandbox() {
+    let server = TestServer::new().await.behind_proxy();
+    let admin = server.admin().await;
+    let made = decoy(&server, &admin).await;
+    assert_eq!((made["email"].as_str(), made["note"].as_str()), (Some(DECOY), Some("looks rich")));
+    let again = server.call("POST", &format!("{ADMIN}/decoys"), Some(&admin.token), decoy_seed()).await;
+    assert_eq!(again.status(), StatusCode::CONFLICT);
+    assert!(server.state.store.user_by_email(DECOY).await.unwrap().is_none(), "no real account");
+
+    let token = decoy_login(&server, "203.0.113.40").await;
+    let vault = json(server.call("GET", "/api/sync", Some(&token), json!(null)).await).await;
+    assert_eq!(vault["profile"]["email"], DECOY);
+    let folder = vault["folders"][0]["id"].as_str().unwrap();
+    let ciphers = vault["ciphers"].as_array().unwrap();
+    assert_eq!(ciphers.len(), 2);
+    assert_eq!(ciphers.iter().filter(|cipher| cipher["folderId"] == folder).count(), 1);
+    // The real server knows no such token.
+    assert!(server.state.tokens.verify(&token).is_none());
+
+    let hit = wait_for_hits(&server, "decoy", 1).await.remove(0);
+    assert_eq!((hit.event.as_str(), hit.ip.as_deref()), ("login", Some("203.0.113.40")));
+    assert_eq!(hit.target.as_str(), made["id"].as_str().unwrap());
+    // A blocked address still gets in: the decoy goes on looking real.
+    let token = decoy_login(&server, "203.0.113.40").await;
+    let id = made["id"].as_str().unwrap().to_string();
+    for _ in 0..500 {
+        let actions = server.state.store.honeypot_actions(Some(id.clone()), None, 10).await.unwrap();
+        if actions.iter().any(|action| action.route == "/api/sync") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let actions = server.state.store.honeypot_actions(Some(id), None, 10).await.unwrap();
+    assert!(
+        actions.iter().any(|action| action.route == "/identity/connect/token" && action.status == 200),
+        "{:?}",
+        actions.iter().map(|action| (&action.method, &action.route, action.status)).collect::<Vec<_>>()
+    );
+
+    // A new password is undone at once.
+    let body = json!({
+        "masterPasswordHash": password_hash(DECOY),
+        "newMasterPasswordHash": "new hash",
+        "key": "2.new|new|new",
+    });
+    let changed = server.call("POST", "/api/accounts/password", Some(&token), body).await;
+    assert_eq!(changed.status(), StatusCode::OK, "{}", text(changed).await);
+    decoy_login(&server, "203.0.113.41").await;
+}
+
+#[tokio::test]
+async fn a_decoy_is_reset_and_deleted() {
+    let server = TestServer::new().await.behind_proxy();
+    let admin = server.admin().await;
+    let id = decoy(&server, &admin).await["id"].as_str().unwrap().to_string();
+    let token = decoy_login(&server, "203.0.113.50").await;
+    let cipher = json(server.call("GET", "/api/sync", Some(&token), json!(null)).await).await["ciphers"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let gone = server.call("DELETE", &format!("/api/ciphers/{cipher}"), Some(&token), json!(null)).await;
+    assert!(gone.status().is_success(), "{}", text(gone).await);
+
+    let reset = server.call("POST", &format!("{ADMIN}/decoys/{id}/reset"), Some(&admin.token), json!(null)).await;
+    assert_eq!(reset.status(), StatusCode::OK);
+    assert!(json(reset).await["reset"].is_string());
+    let token = decoy_login(&server, "203.0.113.50").await;
+    let vault = json(server.call("GET", "/api/sync", Some(&token), json!(null)).await).await;
+    assert_eq!(vault["ciphers"].as_array().unwrap().len(), 2);
+
+    let path = format!("{ADMIN}/decoys/{id}");
+    assert_eq!(server.call("DELETE", &path, Some(&admin.token), json!(null)).await.status(), StatusCode::OK);
+    assert_eq!(server.call("DELETE", &path, Some(&admin.token), json!(null)).await.status(), StatusCode::NOT_FOUND);
+    let (status, _) = login_answer(&server, "203.0.113.51", DECOY).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "gone with its account");
+    let list = json(server.call("GET", &format!("{ADMIN}/decoys"), Some(&admin.token), json!(null)).await).await;
+    assert_eq!(list["data"], json!([]));
+}
+
+#[tokio::test]
+async fn a_decoy_has_its_limits() {
+    let server = TestServer::new().await.behind_proxy();
+    let admin = server.admin().await;
+    decoy(&server, &admin).await;
+    let token = decoy_login(&server, "203.0.113.60").await;
+    let mut limited = false;
+    for _ in 0..130 {
+        let request = axum::http::Request::get("/api/sync")
+            .header("authorization", format!("Bearer {token}"))
+            .header("x-forwarded-for", "203.0.113.60")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        if server.send(request).await.status() == StatusCode::TOO_MANY_REQUESTS {
+            limited = true;
+            break;
+        }
+    }
+    assert!(limited, "120 a minute per decoy and address");
+    // Another address is not held back.
+    decoy_login(&server, "203.0.113.61").await;
+
+    let too_big = json!({ "email": "big@example.com", "kdf": 0, "kdfIterations": 600000,
+        "masterPasswordHash": "h", "key": "2.k|k|k", "ciphers": vec![json!({}); 501] });
+    let response = server.call("POST", &format!("{ADMIN}/decoys"), Some(&admin.token), too_big).await;
+    assert_eq!(json(response).await["code"], "invalid");
+}

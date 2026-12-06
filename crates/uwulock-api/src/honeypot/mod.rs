@@ -2,8 +2,10 @@
 //! own, trap addresses, and canaries any user can make. What a hit does is in [`record_hit`].
 
 mod page;
+mod sandbox;
 
 pub(crate) use page::{page, submitted};
+pub(crate) use sandbox::dispatch;
 
 use crate::auth::{Admin, Session};
 use crate::errors::{ApiError, ApiResult};
@@ -43,11 +45,24 @@ impl Default for HoneypotSettings {
 pub struct Honeypot {
     /// Canaries made, per account: 20 an hour.
     creations: Limiter<String>,
+    /// Decoy addresses → ids, read again after a change.
+    decoys: sandbox::DecoyMap,
+    sandbox: tokio::sync::OnceCell<sandbox::Sandbox>,
+    /// Requests to one decoy from one address: 120 a minute.
+    per_decoy: Limiter<String>,
+    /// Requests to the decoys from one address: 300 a minute.
+    per_ip: Limiter<IpAddr>,
 }
 
 impl Default for Honeypot {
     fn default() -> Self {
-        Honeypot { creations: Limiter::new(20, Duration::from_secs(180)) }
+        Honeypot {
+            creations: Limiter::new(20, Duration::from_secs(180)),
+            decoys: Default::default(),
+            sandbox: Default::default(),
+            per_decoy: Limiter::new(120, Duration::from_millis(500)),
+            per_ip: Limiter::new(300, Duration::from_millis(200)),
+        }
     }
 }
 
@@ -62,6 +77,14 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/uwu/v1/admin/honeypot/traps/{id}", delete(delete_trap))
         .route("/uwu/v1/admin/honeypot/hits", get(hits))
         .route("/uwu/v1/admin/honeypot/actions", get(actions))
+        .route(
+            "/uwu/v1/admin/honeypot/decoys",
+            get(sandbox::decoys)
+                .post(sandbox::create_decoy)
+                .layer(axum::extract::DefaultBodyLimit::max(4 * 1024 * 1024)),
+        )
+        .route("/uwu/v1/admin/honeypot/decoys/{id}", delete(sandbox::delete_decoy))
+        .route("/uwu/v1/admin/honeypot/decoys/{id}/reset", axum::routing::post(sandbox::reset_decoy))
 }
 
 fn invalid(message: &str) -> ApiError {
