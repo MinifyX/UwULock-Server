@@ -156,6 +156,8 @@ struct Inner {
     connection: RwLock<Option<Connection>>,
     /// In tests: what would have been sent, instead of sending it.
     captured: Option<Mutex<Vec<Sent>>>,
+    /// For the honeypot's sandbox: answers as this mailer would, and sends nothing.
+    pretend: Option<Mailer>,
     health: Mutex<MailHealth>,
     /// The server's name and colour, for every mail.
     brand: RwLock<Brand>,
@@ -193,6 +195,7 @@ impl Mailer {
             inner: Arc::new(Inner {
                 connection: RwLock::new(None),
                 captured: None,
+                pretend: None,
                 health: Mutex::default(),
                 brand: RwLock::default(),
             }),
@@ -207,6 +210,21 @@ impl Mailer {
             inner: Arc::new(Inner {
                 connection: RwLock::new(None),
                 captured: Some(Mutex::new(Vec::new())),
+                pretend: None,
+                health: Mutex::default(),
+                brand: RwLock::default(),
+            }),
+        }
+    }
+
+    /// A mailer that says what `real` would say (on or off, sent or not configured), and never
+    /// sends anything.
+    pub fn pretending(real: &Mailer) -> Self {
+        Mailer {
+            inner: Arc::new(Inner {
+                connection: RwLock::new(None),
+                captured: None,
+                pretend: Some(real.clone()),
                 health: Mutex::default(),
                 brand: RwLock::default(),
             }),
@@ -230,6 +248,9 @@ impl Mailer {
 
     /// Whether mail goes out: a mail server is set up (or this mailer captures).
     pub fn enabled(&self) -> bool {
+        if let Some(real) = &self.inner.pretend {
+            return real.enabled();
+        }
         self.inner.captured.is_some() || self.inner.connection.read().is_some()
     }
 
@@ -251,6 +272,9 @@ impl Mailer {
         language: Language,
         brand: Option<&Brand>,
     ) -> Result<(), MailError> {
+        if let Some(real) = &self.inner.pretend {
+            return if real.enabled() { Ok(()) } else { Err(MailError::NotConfigured) };
+        }
         let brand = brand.cloned().unwrap_or_else(|| self.inner.brand.read().clone());
         let (subject, text, html) = mail.render_branded(language, &brand);
         if let Some(captured) = &self.inner.captured {
@@ -302,7 +326,7 @@ impl Mailer {
 
     /// Whether the mail server takes a connection: connect, TLS, EHLO, login. Nothing is sent.
     pub async fn test_connection(&self) -> Result<(), MailError> {
-        if self.inner.captured.is_some() {
+        if self.inner.captured.is_some() || self.inner.pretend.is_some() {
             return Ok(());
         }
         let Some(connection) = self.inner.connection.read().clone() else {
@@ -366,6 +390,18 @@ mod tests {
         let mailer = Mailer::new(None).unwrap();
         let result = mailer.send("nyu@example.com", &Mail::Test, Language::De).await;
         assert!(matches!(result, Err(MailError::NotConfigured)));
+    }
+
+    #[tokio::test]
+    async fn a_pretending_mailer_answers_like_the_real_one_and_sends_nothing() {
+        let real = Mailer::capturing();
+        let pretending = Mailer::pretending(&real);
+        assert!(pretending.enabled());
+        pretending.send("nyu@example.com", &Mail::Test, Language::En).await.unwrap();
+        assert!(real.sent().is_empty() && pretending.sent().is_empty());
+        let off = Mailer::pretending(&Mailer::new(None).unwrap());
+        assert!(!off.enabled());
+        assert!(matches!(off.send("nyu@example.com", &Mail::Test, Language::En).await, Err(MailError::NotConfigured)));
     }
 
     #[tokio::test]

@@ -360,7 +360,7 @@ async fn a_decoy_has_its_limits() {
     decoy(&server, &admin).await;
     let token = decoy_login(&server, "203.0.113.60").await;
     let mut limited = false;
-    for _ in 0..130 {
+    for _ in 0..700 {
         let request = axum::http::Request::get("/api/sync")
             .header("authorization", format!("Bearer {token}"))
             .header("x-forwarded-for", "203.0.113.60")
@@ -371,7 +371,7 @@ async fn a_decoy_has_its_limits() {
             break;
         }
     }
-    assert!(limited, "120 a minute per decoy and address");
+    assert!(limited, "600 a minute per decoy and address");
     // Another address is not held back.
     decoy_login(&server, "203.0.113.61").await;
 
@@ -542,4 +542,179 @@ fn what_a_hit_keeps() {
     assert!(!honeypot.hits.take(0), "beyond 120 at once hits are dropped (M4)");
     assert!(honeypot.notices.take("c1".into()) && !honeypot.notices.take("c1".into()));
     assert!(honeypot.notices.take("c2".into()));
+}
+
+#[tokio::test]
+async fn a_decoy_login_meets_the_real_blocks_and_is_still_counted() {
+    let server = TestServer::new().await.behind_proxy();
+    let admin = server.admin().await;
+    decoy(&server, &admin).await;
+    server.state.store.block_ip("203.0.113.70", "", None, None).await.unwrap();
+    server.state.blocks.reload(&server.state.store).await;
+
+    let (status, body) = login_answer(&server, "203.0.113.70", DECOY).await;
+    let (unknown_status, unknown) = login_answer(&server, "203.0.113.70", "nobody@example.com").await;
+    assert_eq!((status, &body["code"]), (StatusCode::FORBIDDEN, &json!("ip_blocked")));
+    assert_eq!((status, body), (unknown_status, unknown), "like any login from there (M2)");
+    let hit = wait_for_hits(&server, "decoy", 1).await.remove(0);
+    assert_eq!(hit.ip.as_deref(), Some("203.0.113.70"));
+    assert!(!hit.blocked);
+    decoy_login(&server, "203.0.113.71").await;
+}
+
+#[tokio::test]
+async fn a_decoy_login_is_throttled_like_a_real_one() {
+    let limits =
+        crate::Limits { login: crate::limits::Limiter::new(1, Duration::from_secs(3600)), ..crate::Limits::generous() };
+    let server = TestServer::new().await.behind_proxy().with_limits(limits);
+    let admin = server.admin().await;
+    decoy(&server, &admin).await;
+    decoy_login(&server, "203.0.113.72").await;
+    let (status, body) = login_answer(&server, "203.0.113.72", DECOY).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(body["message"], "Too many login requests. Wait a minute and try again.");
+    wait_for_hits(&server, "decoy", 2).await;
+}
+
+#[test]
+fn what_a_decoy_may_change() {
+    use axum::http::Method;
+    for (method, path) in [
+        (Method::POST, "/api/accounts/password"),
+        (Method::PUT, "/api/two-factor/authenticator"),
+        (Method::POST, "/api/two-factor/disable"),
+        (Method::POST, "/api/webauthn"),
+        (Method::DELETE, "/api/accounts"),
+        (Method::POST, "/api/accounts/key-management/rotate-user-account-keys"),
+        (Method::POST, "/uwu/v1/keys/recovery"),
+    ] {
+        assert!(sandbox::is_security(&method, path), "{method} {path}");
+    }
+    for (method, path) in [
+        (Method::POST, "/api/two-factor/get-authenticator"),
+        (Method::POST, "/api/webauthn/attestation-options"),
+        (Method::GET, "/api/accounts/profile"),
+        (Method::POST, "/api/ciphers"),
+    ] {
+        assert!(!sandbox::is_security(&method, path), "{method} {path}");
+    }
+    for (method, path) in [
+        (Method::POST, "/api/ciphers/import"),
+        (Method::PUT, "/api/folders/f1"),
+        (Method::GET, "/api/organizations/o1"),
+        (Method::POST, "/identity/connect/token"),
+    ] {
+        assert!(sandbox::allowed(&method, path), "{method} {path}");
+    }
+    for (method, path) in [
+        (Method::POST, "/api/organizations"),
+        (Method::POST, "/api/accounts/register"),
+        (Method::POST, "/api/emergency-access/invite"),
+        (Method::POST, "/uwu/v1/honeypot/canaries"),
+        (Method::POST, "/api/sendsx"),
+    ] {
+        assert!(!sandbox::allowed(&method, path), "{method} {path}");
+    }
+}
+
+#[tokio::test]
+async fn a_decoy_is_held_in() {
+    let server = TestServer::new().await.behind_proxy();
+    let admin = server.admin().await;
+    decoy(&server, &admin).await;
+    let mails = server.mails().len();
+    let token = decoy_login(&server, "203.0.113.80").await;
+
+    // Closed: what would reach others.
+    let closed = server.call("POST", "/api/organizations", Some(&token), json!({ "name": "x" })).await;
+    assert_eq!(closed.status(), StatusCode::NOT_FOUND);
+    assert_eq!(json(closed).await["code"], "feature_off");
+
+    // Folders past the cap, also by import.
+    let folders: Vec<Value> = (0..100).map(|i| json!({ "name": format!("2.f{i}|a|b") })).collect();
+    let import = json!({ "folders": folders, "ciphers": [], "folderRelationships": [] });
+    let refused = server.call("POST", "/api/ciphers/import", Some(&token), import).await;
+    assert_eq!(refused.status(), StatusCode::BAD_REQUEST, "{}", text(refused).await);
+
+    // Files past the sandbox's storage: the real answer, the real limit shown.
+    let send = json!({ "type": 1, "key": "2.k|k|k", "name": "2.n|n|n", "file": { "fileName": "2.f|f|f" },
+        "fileLength": 3 * 1024 * 1024, "deletionDate": uwulock_store::clock::in_seconds(86_400) });
+    let full = server.call("POST", "/api/sends/file/v2", Some(&token), send).await;
+    assert_eq!(full.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let full = json(full).await;
+    assert_eq!(full["code"], "quota");
+    assert!(full["message"].as_str().unwrap().starts_with("Your storage on this server is full ("), "{full}");
+
+    // No mail server and no masked-address servers in there; the real file limit.
+    let sandbox = &sandbox::sandbox(&server.state).await.unwrap().state;
+    let settings = sandbox.settings();
+    assert!(settings.smtp.is_none() && settings.masked.servers.is_empty());
+    assert_eq!(settings.max_file_mb, server.state.settings().max_file_mb);
+    let verify = server.call("POST", "/api/accounts/verify-email", Some(&token), json!(null)).await;
+    assert!(verify.status().is_success() || verify.status().is_client_error());
+    assert_eq!(server.mails().len(), mails, "nothing is sent");
+}
+
+#[tokio::test]
+async fn a_decoy_security_change_brings_back_its_seed() {
+    let server = TestServer::new().await.behind_proxy();
+    let admin = server.admin().await;
+    decoy(&server, &admin).await;
+    let token = decoy_login(&server, "203.0.113.90").await;
+    let made = server
+        .call(
+            "POST",
+            "/api/ciphers",
+            Some(&token),
+            json!({ "type": 2, "name": "2.mine|a|b", "secureNote": { "type": 0 } }),
+        )
+        .await;
+    assert!(made.status().is_success(), "{}", text(made).await);
+    let stamp = server
+        .call(
+            "POST",
+            "/api/accounts/security-stamp",
+            Some(&token),
+            json!({
+                "masterPasswordHash": password_hash(DECOY),
+            }),
+        )
+        .await;
+    assert!(stamp.status().is_success(), "{}", text(stamp).await);
+
+    let token = decoy_login(&server, "203.0.113.90").await;
+    let vault = json(server.call("GET", "/api/sync", Some(&token), json!(null)).await).await;
+    assert_eq!(vault["ciphers"].as_array().unwrap().len(), 2, "built again from the seed");
+}
+
+#[tokio::test]
+async fn a_decoy_send_opens_from_the_sandbox() {
+    let server = TestServer::new().await.behind_proxy();
+    let admin = server.admin().await;
+    decoy(&server, &admin).await;
+    let token = decoy_login(&server, "203.0.113.95").await;
+    let send = json!({
+        "type": 0, "key": "2.key|key|key", "name": "2.name|name|name",
+        "text": { "text": "2.text|text|text", "hidden": false },
+        "deletionDate": uwulock_store::clock::in_seconds(86_400), "disabled": false,
+    });
+    let created = json(server.call("POST", "/api/sends", Some(&token), send).await).await;
+    let access_id = created["accessId"].as_str().unwrap().to_string();
+    assert!(server.state.store.send_by_id(created["id"].as_str().unwrap()).await.unwrap().is_none());
+
+    let opened = server.call("POST", &format!("/api/sends/access/{access_id}"), None, json!({})).await;
+    assert_eq!(opened.status(), StatusCode::OK, "{}", text(opened).await);
+    assert_eq!(json(opened).await["text"]["text"], "2.text|text|text");
+    let other = server.call("POST", "/api/sends/access/AAAAAAAAAAAAAAAAAAAAAA", None, json!({})).await;
+    assert_eq!(other.status(), StatusCode::NOT_FOUND, "the rest stays the real server's");
+}
+
+#[tokio::test]
+async fn a_decoy_realtime_token_is_the_sandbox_s() {
+    let server = TestServer::new().await.behind_proxy();
+    let admin = server.admin().await;
+    decoy(&server, &admin).await;
+    let token = decoy_login(&server, "203.0.113.96").await;
+    assert!(sandbox::realtime_state(&server.state, &token).is_some());
+    assert!(sandbox::realtime_state(&server.state, &admin.token).is_none());
 }

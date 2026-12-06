@@ -250,6 +250,7 @@ async fn serve(state: AppState, mut socket: WebSocket, slot: WaitingSlot) {
         let _ = socket.send(close(4401, "The first message is auth.")).await;
         return;
     };
+    let state = crate::honeypot::sandbox::realtime_state(&state, &token).unwrap_or(state);
     let mut session = match authenticate(&state, &token).await {
         Ok(session) => session,
         Err(message) => {

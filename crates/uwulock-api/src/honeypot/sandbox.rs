@@ -25,6 +25,13 @@ use uwulock_store::{NewUser, Store, normalize_email};
 /// Bodies sent to the sandbox, and the tokens endpoint's form read on the way.
 const BODY_LIMIT: usize = 2 * 1024 * 1024;
 
+/// What a decoy's files may take in all, whatever the real limit shown is (L2).
+const SANDBOX_STORAGE: i64 = 20 * 1024 * 1024;
+
+/// What a decoy's vault may hold of these.
+const MOST_FOLDERS: usize = 100;
+const MOST_SENDS: usize = 50;
+
 pub(crate) struct Sandbox {
     pub(crate) state: AppState,
     router: Router,
@@ -58,11 +65,11 @@ pub(crate) async fn sandbox(real: &AppState) -> ApiResult<&Sandbox> {
     real.honeypot.sandbox.get_or_try_init(|| build(real)).await
 }
 
-/// The real settings, with what a decoy may not have: no mail, small files.
+/// The real settings, with what a decoy may not have: no mail server and no masked-address
+/// servers (L7). The file limits stay the real ones, as shown; [`SANDBOX_STORAGE`] holds them in.
 fn sandboxed(mut settings: crate::settings::Settings) -> crate::settings::Settings {
     settings.smtp = None;
-    settings.max_file_mb = 1;
-    settings.storage_per_user_mb = Some(20);
+    settings.masked.servers.clear();
     settings
 }
 
@@ -79,10 +86,16 @@ async fn build(real: &AppState) -> ApiResult<Sandbox> {
     state.tokens = Arc::new(crate::auth::Tokens::load(&store, &config.public).await.map_err(ApiError::internal)?);
     state.store = store;
     state.config = Arc::new(config);
-    state.mailer = uwulock_mail::Mailer::new(None).map_err(ApiError::internal)?;
+    // Mail answers as the real mailer would, and nothing is sent (L2).
+    state.mailer = uwulock_mail::Mailer::pretending(&real.mailer);
     state.settings = Arc::new(RwLock::new(sandboxed(real.settings())));
-    state.limits =
-        Arc::new(crate::Limits { items: 1000, ..crate::Limits::with_login_attempts(real.config.login_attempts) });
+    // The real limits, but small ones for what goes out to other servers in the server's name (L7).
+    state.limits = Arc::new(crate::Limits {
+        items: 1000,
+        hibp: crate::limits::Limiter::new(200, std::time::Duration::from_secs(1)),
+        icons: crate::limits::Limiter::new(20, std::time::Duration::from_secs(3)),
+        ..crate::Limits::with_login_attempts(real.config.login_attempts)
+    });
     state.challenges = Arc::default();
     state.unanswerable = Arc::default();
     state.uploads = Arc::default();
@@ -207,63 +220,121 @@ async fn seed(sandbox: &AppState, decoy: &Decoy) -> ApiResult<()> {
     result
 }
 
-/// After a security change: the credentials from the seed again, or the whole account when it
-/// was deleted. Key rotation is not undone.
-async fn restore(real: &AppState, sandbox: &AppState, decoy_id: &str, user_id: &str) -> ApiResult<()> {
-    let Some(decoy) = real.store.honeypot_decoy(decoy_id).await? else { return Ok(()) };
-    if sandbox.store.user(user_id).await?.is_none() {
-        return seed(sandbox, &decoy).await;
-    }
-    let seed = parse_seed(&decoy.seed)?;
-    let hash = crate::auth::hash_password(sandbox.config.hash_cost, &seed.master_password_hash).await?;
-    let kdf = seed.kdf.check()?;
-    let (private_key, public_key) = match seed.keys {
-        Some(keys) => (Some(keys.encrypted_private_key), Some(keys.public_key)),
-        None => (None, None),
-    };
-    let (email, key) = (decoy.email.clone(), seed.key);
-    sandbox
-        .store
-        .update_user(user_id, move |user| {
-            user.email = email;
-            user.password_hash = hash;
-            user.password_hint = None;
-            user.kdf = kdf;
-            user.user_key = key;
-            user.private_key = private_key;
-            user.public_key = public_key;
-        })
-        .await?;
-    sandbox.store.remove_two_factor(user_id, None).await?;
-    Ok(())
-}
-
-/// What changes the credentials, two-step login, or deletes the account.
-fn is_security(method: &Method, path: &str) -> bool {
-    if method == Method::GET {
+/// What changes the credentials, keys, two-step login or passkeys, or deletes the account: the
+/// decoy is built anew from its seed afterwards (M3).
+pub(super) fn is_security(method: &Method, path: &str) -> bool {
+    if method == Method::GET || method == Method::HEAD {
         return false;
     }
+    if let Some(rest) = path.strip_prefix("/api/two-factor/") {
+        return !rest.starts_with("get-") && !rest.starts_with("send-email");
+    }
+    if path == "/api/webauthn" || path.starts_with("/api/webauthn/") {
+        return !path.ends_with("-options");
+    }
     (method == Method::DELETE && path == "/api/accounts")
-        || path.starts_with("/api/two-factor/")
         || matches!(
             path,
-            "/api/accounts/password" | "/api/accounts/kdf" | "/api/accounts/email" | "/api/accounts/delete"
+            "/api/accounts/password"
+                | "/api/accounts/kdf"
+                | "/api/accounts/email"
+                | "/api/accounts/delete"
+                | "/api/accounts/keys"
+                | "/api/accounts/security-stamp"
+                | "/api/accounts/rotate-api-key"
+                | "/api/accounts/set-password"
+                | "/api/accounts/key-management/rotate-user-account-keys"
+                | "/uwu/v1/accounts/rotate-keys"
         )
+        || under(path, "/uwu/v1/keys")
+}
+
+/// `path` is `base` or below it.
+fn under(path: &str, base: &str) -> bool {
+    path.strip_prefix(base).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+/// What a decoy's session may change (M5): its vault, folders, Sends, profile, credentials,
+/// two-step login, passkeys and devices. Reading is open everywhere: it only reads the sandbox.
+/// The rest — registration, organisations, invitations, emergency access, the suite, file
+/// requests, masked addresses, travel mode, canaries — is answered as switched off.
+pub(super) fn allowed(method: &Method, path: &str) -> bool {
+    if method == Method::GET || method == Method::HEAD {
+        return true;
+    }
+    path == "/identity/connect/token"
+        || (method == Method::DELETE && path == "/api/accounts")
+        || matches!(
+            path,
+            "/api/accounts/profile"
+                | "/api/accounts/avatar"
+                | "/api/accounts/password"
+                | "/api/accounts/kdf"
+                | "/api/accounts/email"
+                | "/api/accounts/email-token"
+                | "/api/accounts/delete"
+                | "/api/accounts/verify-password"
+                | "/api/accounts/verify-email"
+                | "/api/accounts/keys"
+                | "/api/accounts/security-stamp"
+                | "/api/accounts/rotate-api-key"
+                | "/api/accounts/api-key"
+                | "/api/accounts/key-management/rotate-user-account-keys"
+                | "/uwu/v1/accounts/rotate-keys"
+        )
+        || [
+            "/api/ciphers",
+            "/api/folders",
+            "/api/sends",
+            "/api/two-factor",
+            "/api/webauthn",
+            "/api/devices",
+            "/notifications",
+            "/uwu/v1/realtime",
+            "/uwu/v1/account",
+            "/uwu/v1/keys",
+            "/uwu/v1/devices",
+            "/uwu/v1/security/notices",
+            "/uwu/v1/reminders",
+            "/uwu/v1/ciphers",
+            "/uwu/v1/reports",
+            "/uwu/v1/sends",
+        ]
+        .iter()
+        .any(|base| under(path, base))
+}
+
+/// Uploads and their announcements, which take storage.
+fn is_upload(method: &Method, path: &str) -> bool {
+    if method != Method::POST {
+        return false;
+    }
+    let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
+    matches!(
+        parts.as_slice(),
+        ["api", "ciphers", _, "attachment" | "attachment-admin", ..]
+            | ["api", "sends", "file", ..]
+            | ["api", "sends", _, "file", _]
+    )
 }
 
 // ── Dispatch ──────────────────────────────────────────────
 
 /// Who a request is, when it may be a decoy's.
 enum Who {
+    /// Logging in, or asking how to.
     Email(String),
+    /// A decoy's session.
     User(String),
+    /// Anybody opening what a decoy shared: a Send or a file link (L3). The owner, when known.
+    Public(Option<String>),
 }
 
 const PRELOGIN: [&str; 3] =
     ["/identity/accounts/prelogin", "/identity/accounts/prelogin/password", "/api/accounts/prelogin"];
 
-/// In front of everything: a decoy's request goes to the sandbox, the rest on as before. Blocks
-/// are not looked at here, so a blocked address still reaches the decoys.
+/// In front of everything: a decoy's request goes to the sandbox, the rest on as before. A decoy's
+/// login meets the real blocks and throttles in [`serve`] (M2), and is still counted as a hit.
 pub(crate) async fn dispatch(State(real): State<AppState>, request: Request, next: Next) -> Response {
     if !real.feature(Feature::Honeypot) {
         return next.run(request).await;
@@ -292,7 +363,14 @@ pub(crate) async fn dispatch(State(real): State<AppState>, request: Request, nex
     let mut login: Option<(String, TokenForm)> = None;
     let who = if let Some(token) = bearer.or(query_token.map(|token| token.into_owned())) {
         match sandbox(&real).await {
-            Ok(sandbox) => sandbox.state.tokens.verify(&token).map(|claims| Who::User(claims.sub)),
+            Ok(sandbox) => match sandbox.state.tokens.verify(&token) {
+                Some(claims) => Some(Who::User(claims.sub)),
+                // A Send's own token, from the `send_access` grant.
+                None => match sandbox.state.tokens.check_send_token(&token) {
+                    Some(id) => send_owner(&sandbox.state, &id).await.map(|owner| Who::Public(Some(owner))),
+                    None => None,
+                },
+            },
             Err(_) => None,
         }
     } else if token_endpoint {
@@ -318,6 +396,13 @@ pub(crate) async fn dispatch(State(real): State<AppState>, request: Request, nex
                     _ => None,
                 }
             }
+            Some("send_access") => match (form.get("sendid"), sandbox(&real).await) {
+                (Some(access_id), Ok(sandbox)) => crate::sends::by_access_id(&sandbox.state, access_id)
+                    .await
+                    .ok()
+                    .map(|send| Who::Public(Some(send.user_id))),
+                _ => None,
+            },
             _ => None,
         }
     } else if prelogin {
@@ -327,7 +412,10 @@ pub(crate) async fn dispatch(State(real): State<AppState>, request: Request, nex
             .filter(|email| decoys.contains_key(email))
             .map(Who::Email)
     } else {
-        None
+        match sandbox(&real).await {
+            Ok(sandbox) => shared(&sandbox.state, &parts.method, &path, parts.uri.query()).await,
+            Err(_) => None,
+        }
     };
     let request = Request::from_parts(parts, body);
     let Some(who) = who else { return next.run(request).await };
@@ -338,6 +426,126 @@ pub(crate) async fn dispatch(State(real): State<AppState>, request: Request, nex
     serve(&real, sandbox, &decoys, who, login, request).await
 }
 
+/// The realtime channel's token comes in its first message, after the request was routed (L3): a
+/// decoy's session is served from the sandbox's state.
+pub(crate) fn realtime_state(real: &AppState, token: &str) -> Option<AppState> {
+    if !real.feature(Feature::Honeypot) || real.tokens.verify(token).is_some() {
+        return None;
+    }
+    let sandbox = real.honeypot.sandbox.get()?;
+    sandbox.state.tokens.verify(token)?;
+    Some(sandbox.state.clone())
+}
+
+async fn send_owner(sandbox: &AppState, id: &str) -> Option<String> {
+    sandbox.store.send_by_id(id).await.ok().flatten().map(|send| send.user_id)
+}
+
+/// Links a decoy handed out that need no session: a Send's page and files, an attachment's
+/// download link. Only what the sandbox knows goes there.
+async fn shared(sandbox: &AppState, method: &Method, path: &str, query: Option<&str>) -> Option<Who> {
+    let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
+    let owner = match (method.as_str(), parts.as_slice()) {
+        ("GET", ["attachments", id, attachment]) => {
+            let token = url::form_urlencoded::parse(query?.as_bytes()).find(|(key, _)| key == "token")?.1;
+            sandbox.tokens.file_token_viewer(&token, &format!("attachment:{id}/{attachment}"))?;
+            None
+        }
+        ("GET", ["api", "sends", id, _]) | ("POST", ["api", "sends", id, "access", "file", _]) => {
+            Some(send_owner(sandbox, id).await?)
+        }
+        ("POST", ["api", "sends", "access", access_id]) => {
+            Some(crate::sends::by_access_id(sandbox, access_id).await.ok()?.user_id)
+        }
+        _ => return None,
+    };
+    Some(Who::Public(owner))
+}
+
+/// The answer a real login from this address gets before its password is looked at: blocked or
+/// throttled (M2). A decoy's login is refused the same way, and still counted as a hit.
+async fn refused_login(real: &AppState, ip: std::net::IpAddr, path: &str, password_grant: bool) -> Option<Response> {
+    if let Some(refused) = crate::blocklist::refused(real, ip, path).await {
+        return Some(refused);
+    }
+    if password_grant {
+        if !real.limits.login.check(ip) || !real.limits.login_wide.check_wide(ip) {
+            return Some(ApiError::too_many("Too many login requests. Wait a minute and try again.").into_response());
+        }
+    } else if !real.limits.anonymous.check(ip) {
+        return Some(ApiError::too_many("Too many requests. Wait a minute and try again.").into_response());
+    }
+    None
+}
+
+/// What may not go in, though the handler would take it: more folders or Sends than a decoy may
+/// hold, or files beyond [`SANDBOX_STORAGE`]. Reads the body where it must; gives it back.
+async fn over_limits(sandbox: &AppState, user_id: &str, request: Request) -> Result<Request, Response> {
+    let (method, path) = (request.method().clone(), request.uri().path().to_string());
+    let store = &sandbox.store;
+    let full = |what: Result<bool, uwulock_store::StoreError>| what.unwrap_or(true);
+    let too_many = || ApiError::bad("This vault holds as many of these as it may.").into_response();
+    if method == Method::POST
+        && path == "/api/folders"
+        && full(store.folders(user_id).await.map(|f| f.len() >= MOST_FOLDERS))
+    {
+        return Err(too_many());
+    }
+    if method == Method::POST
+        && matches!(path.as_str(), "/api/sends" | "/api/sends/file" | "/api/sends/file/v2")
+        && full(store.sends(user_id).await.map(|sends| sends.len() >= MOST_SENDS))
+    {
+        return Err(too_many());
+    }
+    let import = method == Method::POST && path == "/api/ciphers/import";
+    let upload = is_upload(&method, &path);
+    if !import && !upload {
+        return Ok(request);
+    }
+    let length = request
+        .headers()
+        .get(axum::http::header::CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(0);
+    // Announcements say the file's size in JSON; the uploads themselves are measured by length.
+    let announce = import || path.ends_with("/v2") || path == "/api/sends/file";
+    let (parts, body) = request.into_parts();
+    let (body, value) = if announce && length <= BODY_LIMIT as i64 {
+        match axum::body::to_bytes(body, BODY_LIMIT).await {
+            Ok(bytes) => (Body::from(bytes.clone()), serde_json::from_slice::<Value>(&bytes).unwrap_or(Value::Null)),
+            Err(_) => return Err(StatusCode::PAYLOAD_TOO_LARGE.into_response()),
+        }
+    } else {
+        (body, Value::Null)
+    };
+    if import {
+        let adding = value["folders"].as_array().map_or(0, Vec::len);
+        if full(store.folders(user_id).await.map(|f| f.len() + adding > MOST_FOLDERS)) {
+            return Err(too_many());
+        }
+    } else {
+        let announced = ["fileSize", "fileLength"].iter().find_map(|key| value[*key].as_i64()).unwrap_or(0);
+        let size = announced.max(length);
+        let used = store.storage_used(user_id).await.unwrap_or(SANDBOX_STORAGE);
+        if size > BODY_LIMIT as i64 || used.saturating_add(size) > SANDBOX_STORAGE {
+            // The real answer, with the limit the decoy is shown.
+            let limit = sandbox.settings().storage_limit().unwrap_or(SANDBOX_STORAGE);
+            return Err(ApiError::new(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                format!(
+                    "Your storage on this server is full ({} of {}).",
+                    crate::files::size_name(used.max(limit - size.min(limit))),
+                    crate::files::size_name(limit)
+                ),
+            )
+            .code("quota")
+            .into_response());
+        }
+    }
+    Ok(Request::from_parts(parts, body))
+}
+
 async fn serve(
     real: &AppState,
     sandbox: &Sandbox,
@@ -346,19 +554,29 @@ async fn serve(
     login: Option<(String, TokenForm)>,
     request: Request,
 ) -> Response {
-    let ip = {
-        let (parts, body) = request.into_parts();
-        let ip = crate::auth::client_ip(&parts, &real.config);
-        (ip, Request::from_parts(parts, body))
-    };
-    let (ip, request) = ip;
+    let (parts, body) = request.into_parts();
+    let ip = crate::auth::client_ip(&parts, &real.config);
+    let mut request = Request::from_parts(parts, body);
     let store = &sandbox.state.store;
-    let (user_id, email) = match who {
-        Who::Email(email) => (None, email),
-        Who::User(id) => match store.user(&id).await {
-            Ok(Some(user)) => (Some(id), user.email),
-            Ok(None) => (Some(id), String::new()),
-            Err(error) => return ApiError::from(error).into_response(),
+    let owner_email = |id: String| async move {
+        match store.user(&id).await {
+            Ok(Some(user)) => Ok(user.email),
+            Ok(None) => Ok(String::new()),
+            Err(error) => Err(ApiError::from(error).into_response()),
+        }
+    };
+    let (user_id, email, logging_in) = match who {
+        Who::Email(email) => (None, email, true),
+        Who::User(id) => match owner_email(id.clone()).await {
+            Ok(email) => (Some(id), email, false),
+            Err(response) => return response,
+        },
+        Who::Public(owner) => match owner {
+            Some(id) => match owner_email(id).await {
+                Ok(email) => (None, email, false),
+                Err(response) => return response,
+            },
+            None => (None, String::new(), false),
         },
     };
     let decoy = decoys.get(&email).cloned();
@@ -367,7 +585,6 @@ async fn serve(
     if !honeypot.per_ip.check(ip) || !honeypot.per_decoy.take(format!("{key}|{ip}")) {
         return ApiError::too_many("Too many requests. Wait a minute and try again.").into_response();
     }
-    let mut request = request;
     // The real router matched the request already (its path and parameters are in there); the
     // sandbox's router matches it again, with only the connection kept.
     let connection = request.extensions().get::<ConnectInfo<SocketAddr>>().cloned();
@@ -376,18 +593,6 @@ async fn serve(
         request.extensions_mut().insert(connection);
     }
     let (method, path) = (request.method().clone(), request.uri().path().to_string());
-    if let (Some(id), &Method::POST) = (&user_id, &method) {
-        let full = if path == "/api/folders" {
-            store.folders(id).await.map(|folders| folders.len() >= 100)
-        } else if path.starts_with("/api/sends") {
-            store.sends(id).await.map(|sends| sends.len() >= 50)
-        } else {
-            Ok(false)
-        };
-        if full.unwrap_or(true) {
-            return ApiError::bad("This vault holds as many of these as it may.").into_response();
-        }
-    }
     // Admin changes to the settings reach the sandbox too.
     *sandbox.state.settings.write() = sandboxed(real.settings());
     let user_agent = request
@@ -398,19 +603,43 @@ async fn serve(
     let client = login.as_ref().map(|(_, form)| {
         (LoginClient::new(request.headers(), form), form.get("devicetype").and_then(|kind| kind.parse().ok()))
     });
-    let response = match tower::ServiceExt::oneshot(sandbox.router.clone(), request).await {
-        Ok(response) => response,
-        Err(never) => match never {},
+    let refused = if logging_in {
+        refused_login(real, ip, &path, login.is_some()).await
+    } else if let Some(id) = &user_id {
+        if allowed(&method, &path) {
+            match over_limits(&sandbox.state, id, request).await {
+                Ok(checked) => {
+                    request = checked;
+                    None
+                }
+                Err(response) => return response,
+            }
+        } else {
+            Some(ApiError::not_found("This is switched off on this server.").code("feature_off").into_response())
+        }
+    } else {
+        None
+    };
+    let (response, route) = match refused {
+        Some(response) => (response, path.clone()),
+        None => {
+            let response = match tower::ServiceExt::oneshot(sandbox.router.clone(), request).await {
+                Ok(response) => response,
+                Err(never) => match never {},
+            };
+            let route =
+                response.extensions().get::<Route>().map_or_else(|| "fallback".to_string(), |route| route.0.clone());
+            (response, route)
+        }
     };
     let status = response.status();
     if let (Some(id), Some(decoy)) = (&user_id, &decoy)
         && status.is_success()
         && is_security(&method, &path)
-        && let Err(error) = restore(real, &sandbox.state, decoy, id).await
+        && let Err(error) = rebuild(real, &sandbox.state, decoy, id).await
     {
-        tracing::warn!(decoy, ?error, "a decoy could not be put back");
+        tracing::warn!(decoy, ?error, "a decoy could not be built again");
     }
-    let route = response.extensions().get::<Route>().map_or_else(|| "fallback".to_string(), |route| route.0.clone());
     if let Some(decoy) = decoy {
         let real = real.clone();
         tokio::spawn(async move {
@@ -435,6 +664,16 @@ async fn serve(
         });
     }
     response
+}
+
+/// After a security change: the decoy as its seed has it, nothing of the change kept (M3). The
+/// account the session belongs to goes first, whatever address it has now.
+async fn rebuild(real: &AppState, sandbox: &AppState, decoy_id: &str, user_id: &str) -> ApiResult<()> {
+    let Some(decoy) = real.store.honeypot_decoy(decoy_id).await? else { return Ok(()) };
+    if sandbox.store.user(user_id).await?.is_some() {
+        sandbox.store.delete_user(user_id).await?;
+    }
+    seed_fresh(real, &decoy).await
 }
 
 // ── Admin ─────────────────────────────────────────────────

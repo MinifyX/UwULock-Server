@@ -2,7 +2,7 @@
 //! own, trap addresses, and canaries any user can make. What a hit does is in [`record_hit`].
 
 mod page;
-mod sandbox;
+pub(crate) mod sandbox;
 
 pub(crate) use page::{page, submitted};
 pub(crate) use sandbox::dispatch;
@@ -50,9 +50,10 @@ pub struct Honeypot {
     /// Decoy addresses → ids, read again after a change.
     decoys: sandbox::DecoyMap,
     sandbox: tokio::sync::OnceCell<sandbox::Sandbox>,
-    /// Requests to one decoy from one address: 120 a minute.
+    /// Requests to one decoy from one address: 600, ten back a second — no lower than what a
+    /// real session meets (L2).
     per_decoy: Limiter<String>,
-    /// Requests to the decoys from one address: 300 a minute.
+    /// Requests to the decoys from one address: 1200, twenty back a second.
     per_ip: Limiter<IpAddr>,
     /// `/r/` pages from one address: 30 a minute.
     pages: Limiter<IpAddr>,
@@ -68,8 +69,8 @@ impl Default for Honeypot {
             creations: Limiter::new(20, Duration::from_secs(180)),
             decoys: Default::default(),
             sandbox: Default::default(),
-            per_decoy: Limiter::new(120, Duration::from_millis(500)),
-            per_ip: Limiter::new(300, Duration::from_millis(200)),
+            per_decoy: Limiter::new(600, Duration::from_millis(100)),
+            per_ip: Limiter::new(1200, Duration::from_millis(50)),
             pages: Limiter::new(30, Duration::from_secs(2)),
             hits: Limiter::new(120, Duration::from_millis(500)),
             notices: Limiter::new(1, Duration::from_secs(3600)),
