@@ -58,7 +58,7 @@ describe('the import in the settings', () => {
     const { container, root } = await mount();
     await choose(container, 'x.csv', 'Spalte A,Spalte B\n1,2\n');
     const status = await vi.waitFor(() => {
-      const found = container.querySelector('[role="status"]');
+      const found = container.querySelector('[role="status"][data-tone]');
       if (!found) throw new Error('no status yet');
       return found;
     });
