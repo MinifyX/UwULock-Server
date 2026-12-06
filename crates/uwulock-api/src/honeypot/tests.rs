@@ -150,3 +150,93 @@ async fn traps_are_kept() {
     assert_eq!(server.call("DELETE", &one, Some(&admin.token), json!(null)).await.status(), StatusCode::OK);
     assert_eq!(server.call("DELETE", &one, Some(&admin.token), json!(null)).await.status(), StatusCode::NOT_FOUND);
 }
+
+/// The hits of `kind`, once there are `count` (they are written after the answer).
+pub(super) async fn wait_for_hits(server: &TestServer, kind: &str, count: usize) -> Vec<Hit> {
+    for _ in 0..500 {
+        let hits = server.state.store.honeypot_hits(Some(kind.into()), None, None, 100).await.unwrap();
+        if hits.len() >= count {
+            return hits;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("no {kind} hit came");
+}
+
+/// What a password login answers, without what differs on every request.
+async fn login_answer(server: &TestServer, ip: &str, email: &str) -> (StatusCode, Value) {
+    let response = server.form_from(ip, "/identity/connect/token", &login_form(email, "d1")).await;
+    let status = response.status();
+    (status, json(response).await)
+}
+
+async fn prelogin(server: &TestServer, email: &str) -> Value {
+    json(server.call("POST", "/identity/accounts/prelogin", None, json!({ "email": email })).await).await
+}
+
+#[tokio::test]
+async fn a_trap_answers_like_an_unknown_address_and_blocks() {
+    let server = TestServer::new().await.behind_proxy();
+    let admin = server.admin().await;
+    let made = server
+        .call("POST", &format!("{ADMIN}/traps"), Some(&admin.token), json!({ "email": "root@example.com" }))
+        .await;
+    assert_eq!(made.status(), StatusCode::OK);
+
+    let unknown = login_answer(&server, "198.51.100.7", "nobody@example.com").await;
+    let trap = login_answer(&server, "203.0.113.9", "root@example.com").await;
+    assert_eq!(trap, unknown);
+    let (unknown, trap) = (prelogin(&server, "nobody@example.com").await, prelogin(&server, "root@example.com").await);
+    assert_eq!(
+        trap.as_object().unwrap().keys().collect::<Vec<_>>(),
+        unknown.as_object().unwrap().keys().collect::<Vec<_>>()
+    );
+
+    let hit = wait_for_hits(&server, "trap", 1).await.remove(0);
+    assert_eq!((hit.event.as_str(), hit.ip.as_deref()), ("login", Some("203.0.113.9")));
+    assert_eq!(hit.username.as_deref(), Some("root@example.com"));
+    assert!(hit.blocked && !hit.spared);
+    // The address is blocked for real accounts now; the other one is not.
+    let blocked =
+        server.form_from("203.0.113.9", "/identity/connect/token", &login_form("nobody@example.com", "d1")).await;
+    assert_eq!(json(blocked).await["code"], "ip_blocked");
+    let (status, _) = login_answer(&server, "198.51.100.7", "nobody@example.com").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn a_canary_login_spares_its_owner_and_tells_them() {
+    let server = TestServer::new().await.behind_proxy();
+    let alice = server.account("alice@example.com").await;
+    let email = canary(&server, &alice.token, "login").await["email"].as_str().unwrap().to_string();
+    // Alice logs in from 198.51.100.20; a try on her canary from there does not block it.
+    let form = login_form("alice@example.com", "d2");
+    assert_eq!(server.form_from("198.51.100.20", "/identity/connect/token", &form).await.status(), StatusCode::OK);
+
+    login_answer(&server, "198.51.100.20", &email).await;
+    let hit = wait_for_hits(&server, "canary", 1).await.remove(0);
+    assert!(hit.spared && !hit.blocked);
+    assert_eq!(hit.owner.as_deref(), Some(alice.id.as_str()));
+    login_answer(&server, "203.0.113.30", &email).await;
+    let hit = wait_for_hits(&server, "canary", 2).await.remove(0);
+    assert!(hit.blocked && !hit.spared);
+
+    let notices = server.state.store.notices(&alice.id, None, 10).await.unwrap();
+    assert_eq!(notices.iter().filter(|notice| notice.kind == "canaryTriggered").count(), 2);
+    let list = json(server.call("GET", CANARIES, Some(&alice.token), json!(null)).await).await;
+    assert_eq!(list["data"][0]["hits"], 2);
+}
+
+#[tokio::test]
+async fn switched_off_a_trap_is_nothing() {
+    let server = TestServer::new().await.behind_proxy();
+    let admin = server.admin().await;
+    server.call("POST", &format!("{ADMIN}/traps"), Some(&admin.token), json!({ "email": "root@example.com" })).await;
+    server.switch(Feature::Honeypot, false);
+    login_answer(&server, "203.0.113.9", "root@example.com").await;
+    server.switch(Feature::Honeypot, true);
+    login_answer(&server, "203.0.113.10", "root@example.com").await;
+    let hits = wait_for_hits(&server, "trap", 1).await;
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].ip.as_deref(), Some("203.0.113.10"));
+}
