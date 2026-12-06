@@ -62,6 +62,15 @@ impl Blocks {
         }
     }
 
+    /// A block written by the server itself (a honeypot hit), without reading them all again.
+    pub fn add(&self, network: IpNetwork, expires: i64) {
+        let mut list = self.list.write();
+        list.retain(|(old, until)| *old != network || until.is_none_or(|until| until > expires));
+        if !list.iter().any(|(old, _)| *old == network) {
+            list.push((network, Some(expires)));
+        }
+    }
+
     /// Whether `ip` is blocked right now.
     pub fn blocks(&self, ip: IpAddr) -> bool {
         let now = now_seconds();
@@ -97,15 +106,25 @@ pub(crate) async fn guard(State(state): State<AppState>, request: Request, next:
     }
     let (parts, body) = request.into_parts();
     let ip = client_ip(&parts, &state.config);
+    if let Some(refused) = refused(&state, ip, parts.uri.path()).await {
+        return refused;
+    }
+    next.run(Request::from_parts(parts, body)).await
+}
+
+/// The answer to a login from a blocked address; the honeypot's sandbox gives the same (M2).
+pub(crate) async fn refused(state: &AppState, ip: IpAddr, path: &str) -> Option<Response> {
     state.blocks.reload_after(&state.store, 60).await;
     // A block lifted on the command line counts within seconds.
     if state.blocks.blocks(ip) && !(state.blocks.reload_after(&state.store, 5).await && !state.blocks.blocks(ip)) {
-        tracing::info!(%ip, path = parts.uri.path(), "a login from a blocked address was refused");
-        return ApiError::forbidden("Logins from your address are blocked on this server for now.")
-            .code("ip_blocked")
-            .into_response();
+        tracing::info!(%ip, path, "a login from a blocked address was refused");
+        return Some(
+            ApiError::forbidden("Logins from your address are blocked on this server for now.")
+                .code("ip_blocked")
+                .into_response(),
+        );
     }
-    next.run(Request::from_parts(parts, body)).await
+    None
 }
 
 fn block_json(state: &AppState, block: &IpBlock, language: &str) -> Value {

@@ -25,7 +25,8 @@ export type SwitchId =
   | 'scim'
   | 'offsite-backups'
   | 'admin-notifications'
-  | 'suite';
+  | 'suite'
+  | 'honeypot';
 
 export type SwitchGroup = 'sharing' | 'vault' | 'sign-in' | 'operations' | 'apps';
 
@@ -120,6 +121,12 @@ export const SWITCH_TEXTS: Record<SwitchId, { label: string; description: string
     label: N_('Benachrichtigungen über ntfy, Gotify, Matrix'),
     description: N_('Probleme des Servers auch aufs Handy. Die Mail an die Admins gibt es immer.'),
   },
+  honeypot: {
+    label: N_('Honeypot'),
+    description: N_(
+      'Köder-Konten, Fallen-Adressen und Kanarienvögel: Wer sie benutzt, verrät sich und wird gesperrt.',
+    ),
+  },
   suite: {
     label: N_('Suite-Tresor für UwUSSH und UwURDP'),
     description: N_(
@@ -179,5 +186,6 @@ export function switchOfLink(path: string, query: URLSearchParams): SwitchId | n
   if (path === '/vault' && query.get('due') === '1') return 'reminders';
   if (path === '/settings/travel') return 'travel-mode';
   if (path === '/settings/masked') return 'masked-addresses';
+  if (path === '/settings/canaries') return 'honeypot';
   return null;
 }

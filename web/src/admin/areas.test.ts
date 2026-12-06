@@ -31,6 +31,7 @@ describe('the admin portal map', () => {
       'admin-access',
       'failed-logins',
       'ip-blocks',
+      'honeypot',
     ]);
     expect(locate('/security/failed-logins', areas).tab.id).toBe('failed-logins');
     // SCIM needs SSO too.

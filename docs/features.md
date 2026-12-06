@@ -43,6 +43,7 @@ the admin turns it on (and then each account still has to agree). Off, their end
 | In the vault | `twofa-directory` | Where a website offers 2FA that is not used (2fa.directory) |
 | Sign-in | `sso` | Sign-in through UwUAuth or another OpenID Connect provider ([sso.md](sso.md)) |
 | Sign-in | `scim` | Accounts created, disabled and removed by the provider; needs `sso` |
+| Sign-in | `honeypot` | Decoy accounts, trap addresses and canaries that give attackers away ([honeypot.md](honeypot.md)); off by default |
 | Operations | `offsite-backups` | Nightly backups to SFTP, S3 or a folder ([backups.md](backups.md)) |
 | Operations | `admin-notifications` | The server's problems through ntfy, Gotify or Matrix ([notifications.md](notifications.md)); the mail to the admins always goes |
 | UwU apps | `suite` | The suite vault for UwUSSH and UwURDP ([suite.md](suite.md)) |

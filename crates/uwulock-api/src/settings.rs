@@ -65,6 +65,7 @@ pub struct Settings {
     /// Logging in through an OpenID Connect provider (docs/uwu-api.md §19.1). Changed through its
     /// own endpoints, `/uwu/v1/admin/sso`, never with the rest.
     pub sso: crate::sso::SsoSettings,
+    pub honeypot: crate::honeypot::HoneypotSettings,
     /// SCIM from the provider: what a deleted person means, and the token's hash.
     pub scim: crate::scim::ScimSettings,
     /// Earlier states of items: how many, how long.
@@ -331,6 +332,7 @@ impl Default for Settings {
             suite: SuiteSettings::default(),
             storage_per_user_mb: None,
             sso: crate::sso::SsoSettings::default(),
+            honeypot: crate::honeypot::HoneypotSettings::default(),
             scim: crate::scim::ScimSettings::default(),
             versions: VersionSettings::default(),
             icons: IconSettings::default(),

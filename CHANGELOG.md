@@ -3,6 +3,27 @@
 Each release gets a section here before its tag is pushed; CI copies the section into the GitHub
 release. Versions follow semver; `-beta.N` versions are pre-releases.
 
+## 0.9.0-beta.1
+
+- Honeypot (switch `honeypot`, sign-in group, off by default; [docs/honeypot.md](docs/honeypot.md)):
+  - Decoy accounts: an admin makes them with a made-up vault; they live in their own database,
+    Bitwarden clients log in to them, and their credentials come back after any change. Every
+    request is logged; a decoy can be reset.
+  - Trap addresses: logins on them answer like unknown addresses and are recorded.
+  - Canaries for every account: a link (`/r/<token>`, a plain sign-in page) or a login address to
+    put into an item; a hit sends the owner the security notice "Canary triggered".
+  - A hit is logged, raises the admin notification `honeypotHit` and blocks the address (IPv6:
+    its /64) for 30 days by default. It never blocks for opening a canary link, for a form or
+    login from another site, for admin or private networks, for an address a real account used in
+    the last 30 days, or while forwarded addresses are believed from every peer (the overview warns
+    then).
+  - Decoys: logins meet the real blocks and limits; a security change rebuilds the decoy from its
+    seed; only what clients change in a vault is allowed, the rest answers `feature_off`; Sends,
+    attachments and realtime work from the sandbox; nothing goes out (mail, masked addresses).
+  - Admin portal: Security & sign-in → Honeypot. Web vault: Settings → Canaries.
+  - API: docs/uwu-api.md §25. Migration 0029.
+  - Reviewed before release: [docs/security-review-0.9.md](docs/security-review-0.9.md).
+
 ## 0.8.0-beta.8
 
 - The web vault, the admin portal and the public pages (Send, file request, registration) are

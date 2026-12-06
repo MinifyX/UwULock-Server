@@ -267,7 +267,7 @@ fn random_suffix() -> String {
 /// icons fetched from websites and the icon library, which are fetched again (own icons are in
 /// the database).
 fn left_out(name: &str) -> bool {
-    name.starts_with("uwulock.db") || name == "backups" || name == "icons" || name == TEMP_DIR
+    name.starts_with("uwulock.db") || name == "backups" || name == "icons" || name == "honeypot" || name == TEMP_DIR
 }
 
 /// What an unencrypted backup leaves out besides: the server's own keys, which whoever reads the

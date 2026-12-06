@@ -729,7 +729,7 @@ pub struct Session {
 
 /// The bearer token of a request: Bitwarden takes what follows the last "Bearer ", or the whole
 /// value.
-fn bearer(parts: &Parts) -> &str {
+pub(crate) fn bearer(parts: &Parts) -> &str {
     let header = parts.headers.get("authorization").and_then(|value| value.to_str().ok()).unwrap_or_default();
     header.rsplit_once("Bearer ").map_or(header, |(_, token)| token)
 }

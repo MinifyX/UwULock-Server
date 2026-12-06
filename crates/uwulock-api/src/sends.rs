@@ -69,7 +69,7 @@ fn ids_for(access_id: &str) -> Vec<String> {
     ids
 }
 
-async fn by_access_id(state: &AppState, access_id: &str) -> ApiResult<Send> {
+pub(crate) async fn by_access_id(state: &AppState, access_id: &str) -> ApiResult<Send> {
     for id in ids_for(access_id) {
         if let Some(send) = state.store.send_by_id(&id).await? {
             return Ok(send);

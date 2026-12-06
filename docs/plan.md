@@ -632,6 +632,20 @@ Kern aus UwULock-Client PR #26 (`2a8a708`, in `web/wasm` und `uwulock-e2e` gepin
   Schrift), Browsertest (`comfort.mjs` Erinnerung im Editor, `sharing.mjs` Eintrags-Send mit
   Codes).
 
+### 0.9 — Honeypot (Server 0.9.0-beta.1)
+
+Plan und Entscheidungen: docs/plans/honeypot.md, Vertrag: docs/uwu-api.md §25, Doku: docs/honeypot.md.
+
+- [x] Schalter `honeypot` (Anmeldung, aus per Default; aus heißt 404), Migration 0029.
+- [x] Köder-Konten in eigener Sandbox-Datenbank, Anmeldung mit Bitwarden-Clients, Zugangsdaten
+  kommen nach Änderung zurück, Aktionsprotokoll, Zurücksetzen.
+- [x] Fallen-Adressen mit gleicher Antwort und Zeit wie unbekannte Adressen.
+- [x] Kanarienvögel (Link `/r/<token>` und Login) für alle Konten, Hinweis `canaryTriggered`.
+- [x] Treffer: Protokoll, Admin-Alarm `honeypotHit`, IP-Sperre nur für echte Konten, Besitzer-IP verschont.
+- [x] Admin-Portal (Sicherheit & Anmeldung → Honeypot), Web-Tresor (Einstellungen → Kanarienvögel).
+- [ ] E2E mit echtem Bitwarden-Client; Sandbox-Lücken (Passkey/SSO-Anmeldung, WebSocket-`auth`,
+  öffentliche Send-Links, Anhang-Token) siehe docs/honeypot.md „Limits“.
+
 ## Checkliste vor einem Release (Browsererweiterung und Apps)
 
 Was CI nicht kann, von Hand gegen die Beta, mit dem Server als „selbst gehostet":

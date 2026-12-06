@@ -33,6 +33,7 @@ describe('the switch a link needs', () => {
     expect(of('/vault?due=1')).toBe('reminders');
     expect(of('/settings/travel')).toBe('travel-mode');
     expect(of('/settings/masked')).toBe('masked-addresses');
+    expect(of('/settings/canaries')).toBe('honeypot');
   });
 
   it('leaves the vault and everything else alone', () => {
@@ -44,7 +45,7 @@ describe('the switch a link needs', () => {
 describe('the switch list', () => {
   it('has a text for every switch, each in a known group', () => {
     const ids = Object.keys(SWITCH_TEXTS) as SwitchId[];
-    expect(ids).toHaveLength(16);
+    expect(ids).toHaveLength(17);
     for (const id of ids) expect(SWITCH_TEXTS[id].description.length).toBeGreaterThan(10);
     expect(SWITCH_GROUPS.map((group) => group.id)).toEqual([
       'sharing',

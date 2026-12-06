@@ -11,6 +11,7 @@ import { FontPicker } from './FontPicker';
 import { Modal } from './Modal';
 import { Nyu } from './nyu/Nyu';
 import { AccountSettings } from './web/AccountSettings';
+import { CanarySettings } from './web/CanarySettings';
 import { DeviceSettings } from './web/DeviceSettings';
 import { EmergencySettings } from './web/EmergencySettings';
 import { PasskeySettings } from './web/PasskeySettings';
@@ -33,6 +34,7 @@ export type SettingsSection =
   | 'invite'
   | 'transfer'
   | 'masked'
+  | 'canaries'
   | 'about';
 
 const SECTIONS: { id: SettingsSection; label: string; needsLogin: boolean }[] = [
@@ -47,6 +49,7 @@ const SECTIONS: { id: SettingsSection; label: string; needsLogin: boolean }[] = 
   { id: 'invite', label: N_('Einladen'), needsLogin: true },
   { id: 'transfer', label: N_('Import & Export'), needsLogin: true },
   { id: 'masked', label: N_('Maskierte Adressen'), needsLogin: true },
+  { id: 'canaries', label: N_('Kanarienvögel'), needsLogin: true },
   { id: 'about', label: N_('Über UwULock'), needsLogin: false },
 ];
 
@@ -288,11 +291,13 @@ export function SettingsDialog({ initial = 'appearance', status, info, onInfo, o
   // or not.
   const maskedOff = switchedOff(useServerInfo(), 'masked-addresses');
   const travel = useSwitch('travel-mode');
+  const honeypot = useSwitch('honeypot');
   const sections = SECTIONS.filter(
     (s) =>
       (loggedIn || !s.needsLogin) &&
       (s.id !== 'invite' || info?.mayInvite) &&
       (s.id !== 'travel' || travel || info?.travel?.enabled) &&
+      (s.id !== 'canaries' || honeypot) &&
       // When an admin allowed a UwUMail server, or a connection is left from before, or the
       // apps' link asks for it (it then says what is missing).
       (s.id !== 'masked' ||
@@ -342,6 +347,7 @@ export function SettingsDialog({ initial = 'appearance', status, info, onInfo, o
           {section === 'invite' && loggedIn && <InviteSettings />}
           {section === 'transfer' && loggedIn && <TransferSettings />}
           {section === 'masked' && loggedIn && <MaskedSettings onClose={onClose} />}
+          {section === 'canaries' && loggedIn && honeypot && <CanarySettings />}
           {section === 'about' && <About />}
         </div>
       </div>

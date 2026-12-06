@@ -14,6 +14,7 @@ const WARNINGS = new Set([
   'travelDisableFailed',
   'kdfBelowMinimum',
   'twoFactorDisabled',
+  'canaryTriggered',
 ]);
 
 /**

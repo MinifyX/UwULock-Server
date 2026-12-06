@@ -43,6 +43,7 @@ the same pull request that deviates from it, so it stays the truth.
 22. [Metrics](#22-metrics)
 23. [Browser extension](#23-browser-extension)
 24. [Who uses what](#24-who-uses-what)
+25. [Honeypot](#25-honeypot) (0.9)
 
 ---
 
@@ -201,7 +202,7 @@ host and on every send domain; on a send domain it contains only `name`, `versio
     "families": true, "file-requests": true, "send-domains": true, "masked-addresses": true,
     "versions": true, "reminders": true, "travel-mode": true, "emergency-sheet": true,
     "own-icons": true, "icon-library": true, "twofa-directory": true, "sso": true, "scim": false,
-    "offsite-backups": true, "admin-notifications": false, "suite": true
+    "offsite-backups": true, "admin-notifications": false, "suite": true, "honeypot": false
   },
   "sendDomains": [
     { "id": "5b0c…", "url": "https://send.example.com" }
@@ -1523,6 +1524,7 @@ account's language. The Stufe 5 event log builds on the same table.
 | `maskedConnected`, `maskedDisconnected` | §13 | `{ "server": "https://mail.example.com" }` |
 | `organizationJoined`, `organizationRemoved` | §16: confirmed into a family; removed, or it was deleted | `{ "organization": "Katzen" }` |
 | `organizationRoleChanged` | §16: the account's role changed | `{ "organization": "Katzen", "type": 0 }` |
+| `canaryTriggered` | §25.1: one of the account's canaries was hit (0.9) | `{ "canary": "3f0c…", "type": "link", "event": "opened", "username": null }` |
 
 Every notice has the time, the client IP, and the device (name, type, app) where there is one.
 
@@ -3083,7 +3085,7 @@ again — and which would say which websites the accounts use — so it is left 
 ### 21.3 Notification channels
 
 - `GET /uwu/v1/admin/notifications` →
-  `{ "object": "notificationChannels", "channels": [channel…], "events": ["backupFailed", "backupStale", "certificateExpiring", "updateAvailable", "manyFailedLogins", "diskLow", "mailFailing"] }`.
+  `{ "object": "notificationChannels", "channels": [channel…], "events": ["backupFailed", "backupStale", "certificateExpiring", "updateAvailable", "manyFailedLogins", "diskLow", "mailFailing", "honeypotHit"] }`.
 - A channel: `{ "id", "kind": "mail" | "ntfy" | "gotify" | "matrix", "name", "enabled", "events": [], "config": {} }` with
   `mail` `{}` (all admins), `ntfy` `{ "url": "https://ntfy.example.com", "topic", "tokenSet", "priority": 3 }`,
   `gotify` `{ "url", "tokenSet", "priority": 5 }`,
@@ -3226,7 +3228,7 @@ their own key; switching never deletes anything.
 }
 ```
 
-All sixteen, in a fixed order. `group` is `sharing`, `vault`, `sign-in`, `operations` or `apps`;
+All seventeen (0.9: `honeypot`, group `sign-in`), in a fixed order. `group` is `sharing`, `vault`, `sign-in`, `operations` or `apps`;
 `on` is the switch, `works` is on with what it `requires`; `inUse` says data is kept for it or
 it is set up (what the portal asks about before switching it off).
 
@@ -3315,6 +3317,308 @@ extension; it links to the web vault.
 
 ---
 
+## 25. Honeypot
+
+(0.9.0-beta.1, feature switch `honeypot`, **off by default**.) Traps that make attackers give
+themselves away. The details and the reasons are in [honeypot.md](honeypot.md) and
+[plans/honeypot.md](plans/honeypot.md). There are three kinds of trap.
+
+- **Decoy accounts** (admin): an address with a fixed decoy password. It logs in like a real account in
+  every client, into a made-up vault in a separate sandbox.
+- **Trap addresses** (admin): addresses that do not exist. Every login on one is a hit, and the
+  answer is the same as for an unknown account.
+- **Canaries** (any user): `link`, a URL `https://<server>/r/<token>` with a sign-in page; or
+  `login`, an address on this server that the server makes, where every login is a hit. The
+  client keeps them as ordinary items in the user's vault, encrypted as usual. The server knows
+  only the token or address and its owner, never the item.
+
+With the switch off, every path in this section answers 404 `feature_off` (the admin paths too),
+`/r/<token>` answers 404, decoys and traps are unknown addresses, and `switches.honeypot` in §2 is
+`false`. Switching it off deletes nothing.
+
+### 25.1 Canaries — auth `user`
+
+`GET /uwu/v1/honeypot/canaries` →
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "object": "canary",
+      "id": "3f0c…",
+      "type": "link",
+      "url": "https://lock.example.com/r/q2Xk…32 chars…",
+      "email": null,
+      "created": "2026-12-06T12:00:00.000000Z",
+      "hits": 2,
+      "lastHit": "2026-12-06T13:10:00.000000Z"
+    },
+    {
+      "object": "canary",
+      "id": "9a1d…",
+      "type": "login",
+      "url": null,
+      "email": "k7q2m9xpta@lock.example.com",
+      "created": "…",
+      "hits": 0,
+      "lastHit": null
+    }
+  ],
+  "continuationToken": null,
+  "limit": 10
+}
+```
+
+Newest first, all of them (no paging). `limit` is how many the account may have (admin setting
+`canariesPerUser`, default 10).
+
+`POST /uwu/v1/honeypot/canaries` with body `{ "type": "link" | "login" }` answers 200 with one
+`canary` as above.
+
+- `link`: `url` is the public address plus `/r/` plus 32 characters of base64url (24 random
+  bytes).
+- `login`: `email` is 10 random characters `[a-z0-9]` plus `@` plus the admin's `canaryDomain`
+  (default: the host of the public address). The server makes it a trap address that belongs to
+  the canary.
+
+The client then saves the vault item itself:
+
+- for `link`, a login or note with the URL;
+- for `login`, a login with `email` as the username, a generated password, and the server's
+  address as the URI.
+
+**Marking the item (0.9.0-beta.1, review M6/L6).** So that any client can tell a canary item
+from an ordinary one, without the canary list and after the user edited it, the client writes
+into the item, encrypted like every other field:
+
+- a custom field (`fields[]`) with `type: 1` (hidden), `name: "uwulock-canary"` and `value` the
+  canary's `id` from the answer above. The server never sees it (the item is ciphertext); it is
+  only the client's own mark.
+- on every URI of the item (`login.uris[]`), `match: 5` ("Never"). Then no Bitwarden-compatible
+  client offers the item for autofill anywhere, on the vault's own sign-in page neither. This
+  holds for official clients and older UwULock builds that know nothing of canaries.
+- `reprompt: 1` as before.
+
+What a UwULock client does with it:
+
+- An item is a canary when it has a field named `uwulock-canary` (any type, value not empty),
+  or, for older items without the field, when a URI is a canary's `url` or the username is a
+  canary's `email` from `GET /uwu/v1/honeypot/canaries`. The field wins: it survives edits,
+  restarts of the extension's service worker and a failed list request.
+- A canary item is never filled, never suggested, never offered for passkeys or TOTP, and is
+  shown with a canary badge. Copying needs the reprompt.
+- When the user deletes a canary item (to the trash and from it), the client deletes the canary
+  with `DELETE /uwu/v1/honeypot/canaries/{value of the field}`; 404 is fine (already gone).
+- When the user removes the field by hand, the item is an ordinary item from then on; the
+  canary stays on the server until the user deletes it in the canary list.
+- Items made before this change can be marked when they are next saved: when the list says the
+  item is a canary (by `url`/`email`), the client adds the field and sets `match: 5`.
+
+The server answers canaries as before; `id` is the value to keep. Nothing else in this section
+changes for clients.
+
+Errors:
+
+- 400 `invalid` for an unknown `type`;
+- 422 `quota` when the account already has `limit`;
+- 429 `rate_limited` above 20 creations an hour per account.
+
+`DELETE /uwu/v1/honeypot/canaries/{id}` answers 200 with an empty body. The canary's link or
+address is gone, and its hits stay in the admin log. A canary that is not the account's own
+answers 404 `not_found`. Clients delete it when the vault item is deleted, if they can tell.
+
+`GET /uwu/v1/honeypot/canaries/{id}/hits?before=&limit=50` →
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "object": "canaryHit",
+      "id": "1201",
+      "date": "…",
+      "event": "opened",
+      "ip": "203.0.113.7",
+      "place": "Berlin, DE",
+      "userAgent": "Mozilla/5.0 …",
+      "username": null,
+      "blocked": true,
+      "spared": false
+    }
+  ],
+  "continuationToken": "1200"
+}
+```
+
+The fields of a hit:
+
+- `event`: `opened` (the link was opened), `submitted` (the link's form was sent), or `login` (a
+  login on the address).
+- `username`: what was typed into the form or the login. The password is never stored.
+- `blocked`: the address was blocked for real accounts.
+- `spared`: the address was not blocked, because the owner logged in from it in the last 30
+  days.
+- `place`: from GeoIP, or `null`.
+
+Newest first.
+
+**Security notice.** Every hit gives the owner the notice `canaryTriggered` (§12.1). Its detail is
+`{ "canary": "<id>", "type": "link" | "login", "event": "opened" | "submitted" | "login", "username": null | "…" }`.
+It appears in the list and goes out in the mail bundle.
+
+### 25.2 What a hit does
+
+1. It is recorded **after** the answer has been made, so the attacker gets the same answer as
+   without the trap (see 25.4).
+2. When the admin setting `blockIps` is on (the default), a trap or canary hit puts the address
+   into the IP blocks of §21.13 for `blockDays` (default 30) days, with the reason
+   `honeypot: trap|canary`: the IPv4 address, or the /64 of an IPv6 address. A block that already
+   lasts longer is left as it is. A blocked address gets 403 `ip_blocked` everywhere, a decoy's
+   login included (25.4).
+3. A hit never blocks:
+   - a decoy's hit (the attacker should stay in the decoy);
+   - opening a canary link (`GET /r/<token>`, which anybody may be sent), and a `POST` to it that a
+     browser sent from another site (`Sec-Fetch-Site` other than `same-origin`/`none`, or an
+     `Origin` that is not this server's); the same for logins with a foreign `Origin`;
+   - an address of the admin networks (when there are any), a private, loopback or link-local
+     address, or an address (IPv6: its /64) any real account logged in from in the last 30 days;
+     for a canary, also the owner's (`spared: true`);
+   - anything while forwarded addresses are believed from every peer (`trustForwarded` with no
+     proxy listed): the overview then has `warning: "forwardingUnchecked"`.
+   When unsure, it does not block. Hits are recorded after the login limits; beyond 120 at once
+   (then 2 a second) more are dropped, and the newest 100 000 are kept.
+4. The admin notification event `honeypotHit` (§21.3) is active while there were hits in the last
+   hour. Its text has only the count.
+5. A canary hit also gives the owner a notice (above), at most one an hour per canary.
+
+### 25.3 Admin — auth `admin`
+
+- `GET /uwu/v1/admin/honeypot` →
+
+  ```json
+  {
+    "object": "honeypot",
+    "settings": { "blockIps": true, "blockDays": 30, "canariesPerUser": 10, "canaryDomain": null },
+    "decoys": 2, "traps": 5, "canaries": 14, "hits24h": 3,
+    "warning": null
+  }
+  ```
+
+  `warning` is `"forwardingUnchecked"` while `blockIps` is on and forwarded addresses are believed
+  from every peer: hits then block nothing (25.2). Otherwise `null`.
+
+- `PUT /uwu/v1/admin/honeypot/settings`: the four settings, all optional. It answers like `GET`.
+  - `blockDays` is 1–365.
+  - `canariesPerUser` is 0–100. With 0, new canaries are refused and existing ones keep working.
+  - `canaryDomain` is a host name, or `null`.
+  - Anything else is 400 `invalid`.
+
+- `GET /uwu/v1/admin/honeypot/decoys` → a list of
+  `{ "object": "decoy", "id", "email", "note", "created", "reset", "hits", "lastHit", "actions" }`.
+
+- `POST /uwu/v1/admin/honeypot/decoys`: the seed the admin's browser made with `uwulock-core`. The
+  server never sees the decoy password.
+
+  ```json
+  {
+    "email": "anna.berg@example.com",
+    "name": "Anna Berg",
+    "note": "leaked on paste site",
+    "kdf": 0, "kdfIterations": 600000, "kdfMemory": null, "kdfParallelism": null,
+    "masterPasswordHash": "…",
+    "key": "2.…",
+    "keys": { "publicKey": "…", "encryptedPrivateKey": "2.…" },
+    "folders": [ { "id": "<uuid>", "name": "2.…" } ],
+    "ciphers": [ { "…": "Bitwarden CipherRequestModel, folderId one of the folders" } ]
+  }
+  ```
+
+  The body may be up to 4 MiB, with at most 500 ciphers and 50 folders. It answers 200 with the
+  `decoy`.
+  - 409 `exists`: the address belongs to an account, has an invitation, or is already a decoy or
+    a trap.
+  - 400 `invalid`: the address is malformed, or a value has the wrong form.
+
+- `DELETE /uwu/v1/admin/honeypot/decoys/{id}`: the decoy and its sandbox account are gone. Hits
+  and actions stay.
+
+- `POST /uwu/v1/admin/honeypot/decoys/{id}/reset`: builds the sandbox account again from the seed.
+  Everything the attacker changed is gone, and their sessions end.
+
+- `GET /uwu/v1/admin/honeypot/traps` → a list of
+  `{ "object": "trap", "id", "email", "note", "canary": null | "<id>", "created", "hits", "lastHit" }`.
+  It includes the canary logins: `canary` is set, `note` is `null`, and the owner is not named.
+
+- `POST /uwu/v1/admin/honeypot/traps` with body `{ "email", "note" }` → `trap`. The errors are the
+  same as for decoys.
+
+- `DELETE /uwu/v1/admin/honeypot/traps/{id}`: admin traps only. A canary's address is 400
+  `invalid`.
+
+- `GET /uwu/v1/admin/honeypot/hits?kind=&target=&before=&limit=100` → a list of `hit`:
+  `{ "id", "date", "kind": "decoy"|"trap"|"canary", "event", "target", "targetEmail", "ip", "place", "userAgent", "clientName", "clientVersion", "deviceName", "deviceType", "username", "blocked", "spared" }`.
+  - `target` is the id of the decoy, trap or canary.
+  - `targetEmail` is the decoy's or trap's address, or `null` for a canary link.
+
+- `GET /uwu/v1/admin/honeypot/actions?decoy=&before=&limit=100` → a list of `action`:
+  `{ "id", "date", "decoy", "decoyEmail", "ip", "place", "method", "route", "status", "userAgent" }`.
+  - `route` is the route's pattern (`/api/ciphers/{id}`), not the path with its ids.
+  - Security changes in the sandbox are listed like any other action.
+
+- Invitations (§21) and registration: an address that is a decoy or a trap answers 400
+  `honeypot_address` to the admin. Registration gives the message of an invalid invitation.
+
+The decoys, traps, canaries and settings are in the main database, so they are in backups. The
+sandbox (`<data>/honeypot/`) is not: it is built again from the seeds.
+
+### 25.4 What an attacker sees
+
+- **Trap and canary-login addresses** go through the path of an unknown address, step for step:
+  - the same login tries are counted;
+  - the password is hashed all the same;
+  - the error is `invalid_grant` with "Username or password is incorrect. Try again";
+  - prelogin answers the same stand-in KDF;
+  - the status, headers and body are the same.
+- **Decoys** are real accounts in the sandbox, so every client works.
+  - **Their logins meet the real blocks and limits.** A blocked address gets 403 `ip_blocked` at
+    a decoy's prelogin and password login, and a throttled one 429, exactly as for any other
+    address; the hit is still recorded. A session that is already open may refresh its token.
+  - **Security changes look accepted.** Changing the master password, the KDF, the email, two-step
+    login, passkeys, the keys (rotation included), the security stamp or the API key, or deleting
+    the account, answers as usual. Afterwards the decoy is built again from its seed: account,
+    items, folders and Sends. The session ends, and the seed's password works again.
+  - **What a decoy may change:** its items, folders, Sends and attachments, its profile, password,
+    KDF, email, two-step login, passkeys, keys and devices. Reading is open everywhere. Everything
+    else (registration, invitations, organizations and families, emergency access, the suite,
+    file requests, masked addresses, travel mode, canaries) answers 404 `feature_off`, as a
+    switched-off feature does.
+  - **Shared links work.** A decoy's Sends open from their public link, and its attachments from
+    their download link; the realtime connection's `auth` message takes a decoy's token.
+  - **Nothing leaves the sandbox.** Mail answers as the real mail server would, but nothing is
+    sent. There is no push to real devices, no masked-address server, and no link to real
+    accounts. Have I Been Pwned and icons have small limits of their own (200 a second and 20 every
+    3 seconds).
+  - **Limits.**
+    - Per decoy: 1 000 items, 100 folders (an import counts too), 50 Sends, and 20 MiB of files.
+      Beyond the files, the answer is the real one, 422 `quota` "Your storage on this server is
+      full (… of …)", with the server's real limit.
+    - The file limits shown are the server's own. Bodies are at most 2 MiB.
+    - Per decoy and address, 600 requests a minute; per address across all decoys, 1 200 a minute.
+- **Passkey, SSO and device logins** of a decoy go to the real server and fail as for an unknown
+  account. Password hints and auth requests for a decoy's address answer as for an unknown one.
+- **`/r/<token>`** shows the same page for any token of the right form. Only a real canary's token
+  makes a hit.
+  - `GET` is the hit `opened`.
+  - `POST` (form fields `username`, `password`) is the hit `submitted`. The server reads only
+    `username`; the password is never stored. It answers with the same page and "Wrong email or
+    password".
+  - The page is in German or English, depending on `Accept-Language`. It has no script and no
+    external resources.
+  - Both are limited per address to 30 a minute. Above that, the same page is shown without a hit.
+
+---
+
 ## 24. Who uses what
 
 | Area | Server | Web vault | UwULock desktop | Extension | Official clients | UwUSSH / UwURDP | UwUMail | UwUAuth |
@@ -3340,6 +3644,7 @@ extension; it links to the web vault.
 | §20 policies | ✓ | ✓ | ✓ | ✓ | token response | | | |
 | §21 admin | ✓ | admin portal | | | | | | |
 | §22 metrics | ✓ | | | | | | | |
+| §25 honeypot | ✓ | canaries, admin portal | canaries | | decoy logins | | | |
 
 ### Storage notes for the server (not contract, but decided)
 

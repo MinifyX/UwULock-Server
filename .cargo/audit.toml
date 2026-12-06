@@ -14,4 +14,9 @@ ignore = [
     # the tests (uwulock-e2e) and the web vault, never in the server binary. Look again when
     # uwulock-core moves to p256 0.14 / elliptic-curve 0.14.
     "RUSTSEC-2026-0387",
+    # RUSTSEC-2026-0620: a bug in curve25519-dalek's AVX-512 backend, fixed in 5.1.0 (which the
+    # server itself uses). 4.1.3 comes in through ssh-key 0.6 in UwULock's `uwulock-core`: here
+    # only in the tests (uwulock-e2e) and the WASM web vault, where no AVX-512 backend is built,
+    # never in the server binary. Look again when uwulock-core moves to ssh-key 0.7.
+    "RUSTSEC-2026-0620",
 ]

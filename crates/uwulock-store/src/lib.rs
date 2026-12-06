@@ -19,6 +19,7 @@ mod breaches;
 pub mod clock;
 pub mod emergency;
 pub mod file_requests;
+pub mod honeypot;
 pub mod icons;
 pub mod logins;
 pub mod masked;

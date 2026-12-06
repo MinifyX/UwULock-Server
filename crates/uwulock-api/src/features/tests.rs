@@ -28,6 +28,8 @@ const ENDPOINTS: &[(Feature, &str, &str)] = &[
     (Feature::OffsiteBackups, "GET", "/uwu/v1/admin/backups/offsite"),
     (Feature::AdminNotifications, "GET", "/uwu/v1/admin/notifications"),
     (Feature::Suite, "GET", "/uwu/v1/suite/spaces"),
+    (Feature::Honeypot, "GET", "/uwu/v1/honeypot/canaries"),
+    (Feature::Honeypot, "GET", "/uwu/v1/admin/honeypot"),
     (Feature::Suite, "POST", "/uwu/v1/suite/spaces/ssh/records"),
     (Feature::Suite, "POST", "/uwu/v1/suite/spaces/ssh/rekey"),
 ];
