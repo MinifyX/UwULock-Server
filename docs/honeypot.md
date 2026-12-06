@@ -28,12 +28,16 @@ accounts like any other, and the web vault and the admin portal hide it.
   English) and encrypts it; the server only gets what a client sends at registration. A decoy
   lives in its own database, `<data>/honeypot/sandbox.db`: user lists, statistics, backups,
   families, SSO and SCIM never see it. With its password, Bitwarden's apps, the CLI, the web vault
-  and UwULock log in to it like to a real account, and the attacker may do what clients do there.
-  Changing the master password, the KDF, the address or two-step login looks accepted, but the
-  decoy's credentials come back right after; deleting the account sets it up anew. Limits per
-  decoy: 1 000 items, 1 MiB per file, 20 MiB in all; per decoy and address 120 requests a minute,
-  per address 300. Every request to a decoy is in its action log (method, route, status, address,
-  time). *Reset* sets the decoy back to the vault it started with.
+  and UwULock log in to it like to a real account: its items, folders, Sends and attachments, its
+  profile and its devices may be changed; organisations, emergency access and the other shared
+  features answer as if switched off. A decoy's login meets the same IP blocks and login limits as
+  any other. Changing the master password, the KDF, the address, two-step login, passkeys or the
+  keys looks accepted, but right after the whole decoy is built again from its seed, and the
+  session ends; deleting the account does the same. Limits per decoy: 1 000 items, 100 folders,
+  50 Sends, 20 MiB of files (beyond, the real "storage full" answer); per decoy and address 600
+  requests a minute, per address 1 200. Mails it would get look sent but are not. Every request to
+  a decoy is in its action log (method, route, status, address, time). *Reset* sets the decoy back
+  to the vault it started with.
 - **Traps.** Addresses that are no account. A login on one answers exactly like an unknown
   address (same status, text, time and prelogin), and the hit is written after the answer.
 - An address that is a decoy or trap cannot be invited or registered, and cannot be taken by an
@@ -47,11 +51,14 @@ accounts like any other, and the web vault and the admin portal hide it.
 What a hit does:
 
 1. It is written down.
-2. With *block addresses* on, the address is blocked for `blockDays` days in the existing IP
-   blocks ([failed-logins.md](failed-logins.md), reason `honeypot: …`). The block counts for real
-   accounts only; the decoys stay open to it, so the attacker keeps playing.
-3. A canary's hit does not block an address its owner logged in from in the last 30 days; it is
-   marked *spared*, so nobody locks themselves out by testing their own canary.
+2. With *block addresses* on, the address (IPv6: its /64) is blocked for `blockDays` days in the
+   existing IP blocks ([failed-logins.md](failed-logins.md), reason `honeypot: …`), decoys
+   included.
+3. When unsure, it does not block: not for a decoy's hit, not for opening a canary link (anybody
+   may be sent one), not for a form or login sent from another site, not for admin networks or
+   private addresses, and not for an address a real account logged in from in the last 30 days (a
+   canary's hit from its owner's address is marked *spared*). With forwarded addresses believed
+   from every peer (no trusted proxy set), it never blocks and the overview warns about it.
 4. The admin notification `honeypotHit` ([notifications.md](notifications.md)) is on while there
    were hits in the last hour. It says only how many.
 5. A canary's owner gets the security notice *Canary triggered* (list in the web vault, and mail
@@ -74,10 +81,12 @@ canary's token makes a hit, at most 30 a minute from one address.
 ## Limits
 
 - The decoy sandbox is built on the first request that may be a decoy's, not at startup.
-- Not routed to the sandbox: logins of a decoy with a passkey, SSO or another device, the
-  realtime connection's `auth` message (no push for decoys; the clients still sync), mails a
-  decoy would get (none go out), the public links of a decoy's Sends and attachment downloads by
-  token, password hints and verification mails.
+- Not routed to the sandbox: logins of a decoy with a passkey, SSO or another device, password
+  hints and verification mails; they answer as for an unknown account. A decoy's public Sends,
+  attachment downloads and realtime connection are served from the sandbox.
+- A careful attacker can still tell a decoy by its limits, by features that answer as switched
+  off, or by its password coming back after a change. See
+  [security-review-0.9.md](security-review-0.9.md).
 - A decoy's seed (its keys and password hash, encrypted vault) is kept in the main database, so it
   is in the backups and a restored server sets the decoys up again.
 - An address that is already blocked gets 403 at a trap and makes no new hit.

@@ -62,7 +62,12 @@ der Kanarien-Besitzer bekommt einen Sicherheitshinweis.
     Köder werden im Speicher gehalten, Prüfung ohne DB),
   - `/identity/connect/token` mit `grant_type=password` und einem Köder-Benutzernamen, mit
     `refresh_token`, dessen Hash in der Sandbox-DB liegt, oder mit `client_id=user.<Köder-ID>`,
-  - `/identity/accounts/prelogin` (und `/api/accounts/prelogin`) mit einer Köder-Adresse.
+  - `/identity/accounts/prelogin` (und `/api/accounts/prelogin`) mit einer Köder-Adresse,
+  - öffentliche Sends (`/api/sends/access/…`) und Anhang-Downloads, deren ID in der Sandbox liegt,
+  - die erste `auth`-Nachricht der Realtime-Verbindung mit einem Sandbox-Token.
+
+  Köder-Anmeldungen (Prelogin, Passwort) treffen vorher die echten IP-Sperren (403) und die echten
+  Login-Limits (429), wie jede andere Adresse; der Treffer wird trotzdem gebucht.
 
   Alles andere bleibt im echten Router. Ist der Schalter aus, gibt es keine Weiche: Köder-Adressen
   sind dann unbekannte Konten.
@@ -74,17 +79,21 @@ der Kanarien-Besitzer bekommt einen Sicherheitshinweis.
   Seed in der Haupt-Datenbank (geht ins Backup) und baut daraus das Sandbox-Konto. Fehlt die
   Sandbox-DB oder ein Konto darin (neuer Server nach Wiederherstellung), wird es beim Start neu
   aufgesetzt. „Zurücksetzen“ im Portal tut dasselbe auf Wunsch.
-- **Was der Angreifer darf:** alles, was die Clients tun, in der Sandbox: Einträge, Ordner,
-  Sends, Anhänge bis 1 MiB. Grenzen je Köder: 1 000 Einträge, 100 Ordner, 50 Sends, 20 MiB Dateien;
-  je Köder und IP 120 Anfragen pro Minute, je IP über alle Köder 300 pro Minute; Bodys bis 2 MiB.
-  Darüber antwortet die Sandbox, wie der echte Server bei einer Grenze antwortet (400 bzw. 429).
-- **Sicherheitsänderungen** (Masterpasswort, KDF, E-Mail, Zwei-Schritt-Anmeldung, Konto löschen):
-  „angenommen aussehen, nur protokollieren“. Der echte Handler läuft in der Sandbox und gibt seine
-  echte Antwort (gleiche Form, gleiche Fehler bei falschem altem Passwort), danach werden die
-  Zugangsdaten des Köders aus dem Seed wiederhergestellt (Hash, KDF, Schlüssel, Adresse,
-  Zwei-Schritt-Einträge gelöscht). Konto löschen setzt den Köder aus dem Seed neu auf.
-  Schlüsselrotation bleibt stehen (sie ändert das Passwort nicht). Jede dieser Aktionen steht im
-  Aktionsprotokoll.
+- **Was der Angreifer darf:** schreiben nur über eine Erlaubnisliste: Einträge, Ordner, Sends,
+  Anhänge, Profil, Passwort, KDF, E-Mail, Zwei-Schritt, Passkeys, Schlüssel, Geräte. Lesen (GET)
+  überall. Alles andere (Registrierung, Einladungen, Organisationen, Familien, Notfallzugriff,
+  Suite, Dateianfragen, maskierte Adressen, Reisemodus, Kanarien) antwortet 404 `feature_off` wie
+  ein abgeschaltetes Feature. Grenzen je Köder: 1 000 Einträge, 100 Ordner (auch per Import),
+  50 Sends, 20 MiB Dateien (darüber 422 `quota` mit dem echten Speicher-voll-Text und dem echten
+  Limit); angezeigt werden die echten Dateilimits. Je Köder und IP 600 Anfragen pro Minute, je IP
+  über alle Köder 1 200; Bodys bis 2 MiB. Mail antwortet wie der echte Mailer, schickt aber nichts;
+  kein maskierter Adressserver; HIBP und Icons mit eigenen kleinen Limits.
+- **Sicherheitsänderungen** (Masterpasswort, KDF, E-Mail, Zwei-Schritt-Anmeldung, Passkeys,
+  Schlüsselrotation, Security-Stamp, API-Key, Konto löschen): „angenommen aussehen, nur
+  protokollieren“. Der echte Handler läuft in der Sandbox und gibt seine echte Antwort (gleiche
+  Form, gleiche Fehler bei falschem altem Passwort). Bei Erfolg wird der Köder komplett aus dem
+  Seed neu aufgebaut (Konto, Einträge, Ordner, Sends); die Sitzung endet, das Seed-Passwort gilt
+  wieder. Jede dieser Aktionen steht im Aktionsprotokoll.
 - **Protokoll:** jede Sandbox-Anfrage (Methode, Route, Status, IP, UA, Zeit) in
   `honeypot_actions` der Haupt-Datenbank.
 
@@ -94,15 +103,24 @@ der Kanarien-Besitzer bekommt einen Sicherheitshinweis.
    danach in einer eigenen Task verbucht.
 2. `honeypot_hits` bekommt eine Zeile.
 3. **IP-Sperre:** ist `blockIps` an, kommt die Adresse für `blockDays` (30) Tage in die
-   bestehenden IP-Sperren (`ip_blocks`, Grund `honeypot: …`). Sie gilt nur für echte Konten,
-   weil die Sandbox keine Sperren kennt. Ausnahme: bei Kanarien-Treffern wird nicht gesperrt,
-   wenn der Besitzer sich in den letzten 30 Tagen von dieser Adresse erfolgreich angemeldet hat
-   (Ereignis `login` oder `devices.last_ip`); dann nur Hinweis und Admin-Meldung, `spared = true`.
-   Eine Sperre, die schon besteht, wird nicht verkürzt.
+   bestehenden IP-Sperren (`ip_blocks`, Grund `honeypot: …`): IPv4 genau, IPv6 als /64. Sie gilt
+   überall, auch an Köder-Anmeldungen. Nie gesperrt wird (lieber nicht sperren als falsch):
+   - bei Köder-Treffern (der Angreifer soll im Köder bleiben),
+   - beim Öffnen eines Kanarien-Links und bei Formularen oder Logins von fremden Seiten
+     (`Sec-Fetch-Site`/`Origin`),
+   - Admin-Netze, private, Loopback- und Link-Local-Adressen,
+   - Adressen (IPv6: /64), von denen sich in den letzten 30 Tagen ein echtes Konto angemeldet hat;
+     bei Kanarien zusätzlich die des Besitzers (`spared = true`),
+   - solange weitergeleitete Adressen von jedem Peer geglaubt werden (Übersicht:
+     `warning: "forwardingUnchecked"`).
+
+   Eine Sperre, die schon besteht, wird nicht verkürzt. Treffer: 120 auf einmal, dann 2 pro
+   Sekunde, der Rest verfällt; höchstens 100 000 werden behalten.
 4. **Admin-Benachrichtigung:** neues Ereignis `honeypotHit` der bestehenden Kanäle, aktiv solange
    es in der letzten Stunde Treffer gab (Text nur mit Anzahl, ohne Konto).
 5. **Kanarien:** der Besitzer bekommt den Sicherheitshinweis `canaryTriggered` (Liste im
-   Web-Tresor und Mail über den bestehenden Bündel-Versand).
+   Web-Tresor und Mail über den bestehenden Bündel-Versand), höchstens einmal pro Stunde und
+   Kanarie.
 
 ## Gleiche Zeit, gleiche Antwort
 
@@ -125,24 +143,28 @@ Adresse angelegt werden, die ein Konto oder eine offene Einladung hat (409 `exis
 
 ## Grenzen (bewusst)
 
-- Realtime (`/uwu/v1/realtime`) und SignalR für Köder laufen über die Sandbox, soweit sie das
-  Token in der Anfrage tragen; das WebSocket-`auth` als erste Nachricht kennt die Weiche nicht,
-  dort bekommt der Köder keinen Push (die Clients synchronisieren trotzdem).
-- Öffentliche Sends aus der Sandbox (`/send/...`) antworten 404.
-- Passkey-, SSO- und „Anmelden mit Gerät“-Anmeldungen an Köder-Konten werden nicht in die Sandbox
-  geleitet.
-- Eine gesperrte IP sieht echte Konten mit 403, Köder aber offen. Das ist so gewollt (der
-  Schein-Tresor bleibt offen).
-- Ändert der Angreifer das Masterpasswort, sieht das angenommen aus; die nächste Anmeldung mit
-  dem neuen Passwort scheitert aber wie bei einem falschen Passwort.
+Verbleibende Unterschiede, an denen ein Angreifer einen Köder erkennen könnte (Review 0.9,
+`docs/security-review-0.9.md`):
+
+- Die Grenzen selbst: 1 000 Einträge, 20 MiB Dateien, Bodys bis 2 MiB; der „belegt“-Wert im
+  Speicher-voll-Text ist ausgedacht.
+- Gesperrte Funktionen antworten `feature_off`, obwohl `/api/config` sie anbietet.
+- Nach einer Sicherheitsänderung endet die Sitzung und das alte Seed-Passwort gilt wieder; das
+  neue scheitert wie ein falsches Passwort. Im Köder angelegte Passkeys sind danach weg.
+- Passkey-, SSO- und „Anmelden mit Gerät“-Anmeldungen, Passwort-Hinweis und Verifizierungsmails
+  verhalten sich wie bei einem unbekannten Konto bzw. schicken nichts.
+- Ein schon ausgegebenes Refresh-Token funktioniert auch von einer gesperrten Adresse.
+- Push über WebSocket gibt es nur, solange die Sandbox gebaut ist.
 
 ## Tests
 
 In der einen Test-Binary der API (`crates/uwulock-api`, Modul `honeypot`):
 Antwortgleichheit Falle/unbekannt/falsches Passwort (Status, Kopfzeilen, Body, Prelogin), keine
-Verbindung von Sandbox zu echten Daten, IP-Sperre gilt für echte Konten und nicht für den Köder,
-Ausnahme für Besitzer-IPs, Schalter aus = 404, Grenzen (Kanarien je Nutzer, Sandbox-Grenzen,
-Rate). E2E in `uwulock-e2e`: Anmeldung an einem Köder mit echtem Client-Ablauf, wenn machbar.
+Verbindung von Sandbox zu echten Daten, IP-Sperre und Login-Limits gelten auch am Köder,
+Sperr-Ausnahmen (Öffnen, fremde Seite, Admin-/LAN-Netze, echte Logins, IPv6-/64, ungeprüfte
+Weiterleitung), Erlaubnisliste und `feature_off`, Seed-Neuaufbau nach Sicherheitsänderung,
+Sends/Anhänge/Realtime aus der Sandbox, Schalter aus = 404, Grenzen (Kanarien je Nutzer,
+Sandbox-Grenzen, Rate, Treffer-Drossel, Hinweis-Drossel). E2E in `uwulock-e2e`: Anmeldung an einem Köder mit echtem Client-Ablauf, wenn machbar.
 
 ## Stand
 
@@ -151,4 +173,6 @@ Rate). E2E in `uwulock-e2e`: Anmeldung an einem Köder mit echtem Client-Ablauf,
 - [x] API, `/r/<token>`, Treffer-Ablauf
 - [x] Admin-Portal, Web-Tresor
 - [x] Tests, Doku, CHANGELOG
+- [x] Security-Review 0.9 (H1–L7 auf dem Server behoben, `docs/security-review-0.9.md`)
+- [ ] Client: M6, L6, L4 aus dem Review (UwULock-Client)
 - [ ] E2E mit echtem Bitwarden-Client gegen ein Köder-Konto

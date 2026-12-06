@@ -480,6 +480,7 @@ async fn refused_login(real: &AppState, ip: std::net::IpAddr, path: &str, passwo
 
 /// What may not go in, though the handler would take it: more folders or Sends than a decoy may
 /// hold, or files beyond [`SANDBOX_STORAGE`]. Reads the body where it must; gives it back.
+#[allow(clippy::result_large_err)] // one Response per request; boxing buys nothing
 async fn over_limits(sandbox: &AppState, user_id: &str, request: Request) -> Result<Request, Response> {
     let (method, path) = (request.method().clone(), request.uri().path().to_string());
     let store = &sandbox.store;

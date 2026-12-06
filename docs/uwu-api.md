@@ -3471,15 +3471,26 @@ It appears in the list and goes out in the mail bundle.
 
 1. It is recorded **after** the answer has been made, so the attacker gets the same answer as
    without the trap (see 25.4).
-2. When the admin setting `blockIps` is on (the default), the address goes into the IP blocks of
-   §21.13 for `blockDays` (default 30) days, with the reason `honeypot: decoy|trap|canary`. A
-   blocked address gets 403 `ip_blocked` from real accounts only: the sandbox of the decoys
-   ignores the blocks. A block that already lasts longer is left as it is.
-3. Canary hits are the exception: an address the owner logged in from successfully in the last 30
-   days is not blocked (`spared: true`).
+2. When the admin setting `blockIps` is on (the default), a trap or canary hit puts the address
+   into the IP blocks of §21.13 for `blockDays` (default 30) days, with the reason
+   `honeypot: trap|canary`: the IPv4 address, or the /64 of an IPv6 address. A block that already
+   lasts longer is left as it is. A blocked address gets 403 `ip_blocked` everywhere, a decoy's
+   login included (25.4).
+3. A hit never blocks:
+   - a decoy's hit (the attacker should stay in the decoy);
+   - opening a canary link (`GET /r/<token>`, which anybody may be sent), and a `POST` to it that a
+     browser sent from another site (`Sec-Fetch-Site` other than `same-origin`/`none`, or an
+     `Origin` that is not this server's); the same for logins with a foreign `Origin`;
+   - an address of the admin networks (when there are any), a private, loopback or link-local
+     address, or an address (IPv6: its /64) any real account logged in from in the last 30 days;
+     for a canary, also the owner's (`spared: true`);
+   - anything while forwarded addresses are believed from every peer (`trustForwarded` with no
+     proxy listed): the overview then has `warning: "forwardingUnchecked"`.
+   When unsure, it does not block. Hits are recorded after the login limits; beyond 120 at once
+   (then 2 a second) more are dropped, and the newest 100 000 are kept.
 4. The admin notification event `honeypotHit` (§21.3) is active while there were hits in the last
    hour. Its text has only the count.
-5. A canary hit also gives the owner a notice (above).
+5. A canary hit also gives the owner a notice (above), at most one an hour per canary.
 
 ### 25.3 Admin — auth `admin`
 
@@ -3489,9 +3500,13 @@ It appears in the list and goes out in the mail bundle.
   {
     "object": "honeypot",
     "settings": { "blockIps": true, "blockDays": 30, "canariesPerUser": 10, "canaryDomain": null },
-    "decoys": 2, "traps": 5, "canaries": 14, "hits24h": 3
+    "decoys": 2, "traps": 5, "canaries": 14, "hits24h": 3,
+    "warning": null
   }
   ```
+
+  `warning` is `"forwardingUnchecked"` while `blockIps` is on and forwarded addresses are believed
+  from every peer: hits then block nothing (25.2). Otherwise `null`.
 
 - `PUT /uwu/v1/admin/honeypot/settings`: the four settings, all optional. It answers like `GET`.
   - `blockDays` is 1–365.
@@ -3566,15 +3581,32 @@ sandbox (`<data>/honeypot/`) is not: it is built again from the seeds.
   - prelogin answers the same stand-in KDF;
   - the status, headers and body are the same.
 - **Decoys** are real accounts in the sandbox, so every client works.
-  - **Security changes look accepted.** Changing the master password, the KDF, the email or
-    two-step login, or deleting the account, all answer as usual. Afterwards the decoy's
-    credentials are put back from the seed, or the decoy is built again after a delete.
-  - **Nothing leaves the sandbox.** There is no mail, no push to real devices, and no link to real
-    accounts: no emergency access, family or sharing.
+  - **Their logins meet the real blocks and limits.** A blocked address gets 403 `ip_blocked` at
+    a decoy's prelogin and password login, and a throttled one 429, exactly as for any other
+    address; the hit is still recorded. A session that is already open may refresh its token.
+  - **Security changes look accepted.** Changing the master password, the KDF, the email, two-step
+    login, passkeys, the keys (rotation included), the security stamp or the API key, or deleting
+    the account, answers as usual. Afterwards the decoy is built again from its seed: account,
+    items, folders and Sends. The session ends, and the seed's password works again.
+  - **What a decoy may change:** its items, folders, Sends and attachments, its profile, password,
+    KDF, email, two-step login, passkeys, keys and devices. Reading is open everywhere. Everything
+    else (registration, invitations, organizations and families, emergency access, the suite,
+    file requests, masked addresses, travel mode, canaries) answers 404 `feature_off`, as a
+    switched-off feature does.
+  - **Shared links work.** A decoy's Sends open from their public link, and its attachments from
+    their download link; the realtime connection's `auth` message takes a decoy's token.
+  - **Nothing leaves the sandbox.** Mail answers as the real mail server would, but nothing is
+    sent. There is no push to real devices, no masked-address server, and no link to real
+    accounts. Have I Been Pwned and icons have small limits of their own (200 a second and 20 every
+    3 seconds).
   - **Limits.**
-    - Per decoy: 1 000 items, 100 folders, 50 Sends, and 20 MiB of files.
-    - Each file may be at most 1 MiB, and bodies at most 2 MiB.
-    - Per decoy and address, 120 requests a minute; per address across all decoys, 300 a minute.
+    - Per decoy: 1 000 items, 100 folders (an import counts too), 50 Sends, and 20 MiB of files.
+      Beyond the files, the answer is the real one, 422 `quota` "Your storage on this server is
+      full (… of …)", with the server's real limit.
+    - The file limits shown are the server's own. Bodies are at most 2 MiB.
+    - Per decoy and address, 600 requests a minute; per address across all decoys, 1 200 a minute.
+- **Passkey, SSO and device logins** of a decoy go to the real server and fail as for an unknown
+  account. Password hints and auth requests for a decoy's address answer as for an unknown one.
 - **`/r/<token>`** shows the same page for any token of the right form. Only a real canary's token
   makes a hit.
   - `GET` is the hit `opened`.
