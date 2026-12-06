@@ -184,14 +184,18 @@ impl Store {
     // ── Decoys ──
 
     pub async fn honeypot_decoys(&self) -> Result<Vec<Decoy>> {
-        self.sqlite_read(|conn| conn.prepare_cached(&format!("{DECOY} ORDER BY d.created DESC"))?.query_map([], decoy_row)?.collect())
-            .await
+        self.sqlite_read(|conn| {
+            conn.prepare_cached(&format!("{DECOY} ORDER BY d.created DESC"))?.query_map([], decoy_row)?.collect()
+        })
+        .await
     }
 
     pub async fn honeypot_decoy(&self, id: &str) -> Result<Option<Decoy>> {
         let id = id.to_string();
-        self.sqlite_read(move |conn| conn.prepare_cached(&format!("{DECOY} WHERE d.id = ?1"))?.query_row([id], decoy_row).optional())
-            .await
+        self.sqlite_read(move |conn| {
+            conn.prepare_cached(&format!("{DECOY} WHERE d.id = ?1"))?.query_row([id], decoy_row).optional()
+        })
+        .await
     }
 
     /// Adds a decoy; false when the address is a decoy or trap already.
@@ -221,22 +225,28 @@ impl Store {
 
     pub async fn mark_honeypot_reset(&self, id: &str) -> Result<()> {
         let id = id.to_string();
-        self.sqlite_write(move |tx| tx.execute("UPDATE honeypot_decoys SET reset = ?2 WHERE id = ?1", params![id, clock::now()]))
-            .await
-            .map(drop)
+        self.sqlite_write(move |tx| {
+            tx.execute("UPDATE honeypot_decoys SET reset = ?2 WHERE id = ?1", params![id, clock::now()])
+        })
+        .await
+        .map(drop)
     }
 
     // ── Traps ──
 
     pub async fn honeypot_traps(&self) -> Result<Vec<Trap>> {
-        self.sqlite_read(|conn| conn.prepare_cached(&format!("{TRAP} ORDER BY t.created DESC"))?.query_map([], trap_row)?.collect())
-            .await
+        self.sqlite_read(|conn| {
+            conn.prepare_cached(&format!("{TRAP} ORDER BY t.created DESC"))?.query_map([], trap_row)?.collect()
+        })
+        .await
     }
 
     pub async fn honeypot_trap_by_email(&self, email: &str) -> Result<Option<Trap>> {
         let email = normalize_email(email);
-        self.sqlite_read(move |conn| conn.prepare_cached(&format!("{TRAP} WHERE t.email = ?1"))?.query_row([email], trap_row).optional())
-            .await
+        self.sqlite_read(move |conn| {
+            conn.prepare_cached(&format!("{TRAP} WHERE t.email = ?1"))?.query_row([email], trap_row).optional()
+        })
+        .await
     }
 
     /// Adds an admin's trap; false when the address is a decoy or trap already.
@@ -283,31 +293,43 @@ impl Store {
 
     pub async fn honeypot_canary(&self, id: &str) -> Result<Option<Canary>> {
         let id = id.to_string();
-        self.sqlite_read(move |conn| conn.prepare_cached(&format!("{CANARY} WHERE c.id = ?1"))?.query_row([id], canary_row).optional())
-            .await
+        self.sqlite_read(move |conn| {
+            conn.prepare_cached(&format!("{CANARY} WHERE c.id = ?1"))?.query_row([id], canary_row).optional()
+        })
+        .await
     }
 
     pub async fn honeypot_canary_by_token(&self, token_hash: Vec<u8>) -> Result<Option<Canary>> {
         self.sqlite_read(move |conn| {
-            conn.prepare_cached(&format!("{CANARY} WHERE c.token_hash = ?1"))?.query_row([token_hash], canary_row).optional()
+            conn.prepare_cached(&format!("{CANARY} WHERE c.token_hash = ?1"))?
+                .query_row([token_hash], canary_row)
+                .optional()
         })
         .await
     }
 
     /// Adds a canary if the account has fewer than `most`; a `login` one gets its trap address
     /// too. None when the account has `most`, or the address is taken (try another).
-    pub async fn add_honeypot_canary(&self, canary: Canary, token_hash: Option<Vec<u8>>, most: i64) -> Result<Option<Canary>> {
+    pub async fn add_honeypot_canary(
+        &self,
+        canary: Canary,
+        token_hash: Option<Vec<u8>>,
+        most: i64,
+    ) -> Result<Option<Canary>> {
         self.sqlite_write(move |tx| {
             let have: i64 =
-                tx.query_row("SELECT count(*) FROM honeypot_canaries WHERE user_id = ?1", [&canary.user_id], |row| row.get(0))?;
+                tx.query_row("SELECT count(*) FROM honeypot_canaries WHERE user_id = ?1", [&canary.user_id], |row| {
+                    row.get(0)
+                })?;
             if have >= most {
                 return Ok(None);
             }
             let email = canary.email.as_deref().map(normalize_email);
             if let Some(email) = &email
                 && (taken(tx, email)?
-                    || tx
-                        .query_row("SELECT EXISTS (SELECT 1 FROM users WHERE email = ?1)", [email], |row| row.get::<_, bool>(0))?)
+                    || tx.query_row("SELECT EXISTS (SELECT 1 FROM users WHERE email = ?1)", [email], |row| {
+                        row.get::<_, bool>(0)
+                    })?)
             {
                 return Ok(None);
             }
@@ -331,9 +353,11 @@ impl Store {
     /// Deletes the account's canary `id` (and its trap); whether there was one.
     pub async fn delete_honeypot_canary(&self, user_id: &str, id: &str) -> Result<bool> {
         let (user_id, id) = (user_id.to_string(), id.to_string());
-        self.sqlite_write(move |tx| tx.execute("DELETE FROM honeypot_canaries WHERE id = ?1 AND user_id = ?2", [id, user_id]))
-            .await
-            .map(|deleted| deleted > 0)
+        self.sqlite_write(move |tx| {
+            tx.execute("DELETE FROM honeypot_canaries WHERE id = ?1 AND user_id = ?2", [id, user_id])
+        })
+        .await
+        .map(|deleted| deleted > 0)
     }
 
     // ── Hits ──
@@ -388,8 +412,10 @@ impl Store {
 
     pub async fn honeypot_hits_since(&self, since: &str) -> Result<i64> {
         let since = since.to_string();
-        self.sqlite_read(move |conn| conn.query_row("SELECT count(*) FROM honeypot_hits WHERE time > ?1", [since], |row| row.get(0)))
-            .await
+        self.sqlite_read(move |conn| {
+            conn.query_row("SELECT count(*) FROM honeypot_hits WHERE time > ?1", [since], |row| row.get(0))
+        })
+        .await
     }
 
     // ── Actions ──
@@ -399,7 +425,15 @@ impl Store {
             let id: i64 = tx.query_row(
                 "INSERT INTO honeypot_actions (time, decoy, ip, method, route, status, user_agent) \
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING id",
-                params![clock::now(), action.decoy, action.ip, action.method, action.route, action.status, action.user_agent],
+                params![
+                    clock::now(),
+                    action.decoy,
+                    action.ip,
+                    action.method,
+                    action.route,
+                    action.status,
+                    action.user_agent
+                ],
                 |row| row.get(0),
             )?;
             if id % 100 == 0 {
@@ -414,7 +448,12 @@ impl Store {
         .await
     }
 
-    pub async fn honeypot_actions(&self, decoy: Option<String>, before: Option<i64>, limit: i64) -> Result<Vec<Action>> {
+    pub async fn honeypot_actions(
+        &self,
+        decoy: Option<String>,
+        before: Option<i64>,
+        limit: i64,
+    ) -> Result<Vec<Action>> {
         self.sqlite_read(move |conn| {
             conn.prepare_cached(
                 "SELECT a.id, a.time, a.decoy, d.email, a.ip, a.method, a.route, a.status, a.user_agent \
@@ -529,7 +568,13 @@ mod tests {
         let (_dir, store) = store();
         for _ in 0..3 {
             store
-                .add_honeypot_action(Action { decoy: "d".into(), method: "GET".into(), route: "/api/sync".into(), status: 200, ..Action::default() })
+                .add_honeypot_action(Action {
+                    decoy: "d".into(),
+                    method: "GET".into(),
+                    route: "/api/sync".into(),
+                    status: 200,
+                    ..Action::default()
+                })
                 .await
                 .unwrap();
         }

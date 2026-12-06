@@ -37,6 +37,7 @@ mod folders;
 pub mod geoip;
 mod health;
 mod hibp;
+mod honeypot;
 pub mod icon_db;
 pub mod icon_fetch;
 pub mod icons;
@@ -234,6 +235,7 @@ pub struct AppState {
     /// Addresses that may not log in.
     pub blocks: Arc<blocklist::Blocks>,
     /// Users whose security-notice mail failed: how often, and when to try again.
+    pub honeypot: Arc<honeypot::Honeypot>,
     pub notice_retries: Arc<parking_lot::Mutex<std::collections::HashMap<String, (u32, std::time::Instant)>>>,
 }
 
@@ -310,6 +312,7 @@ impl AppState {
             geoip,
             blocks,
             notice_retries: Arc::default(),
+            honeypot: Arc::default(),
         };
         send_domains::reload(&state).await;
         branding::reload(&state).await;
@@ -439,6 +442,7 @@ pub fn router(state: AppState) -> Router {
         .merge(realtime::routes())
         .merge(with(suite::routes(), Feature::Suite))
         .merge(with(send_domains::routes(), Feature::SendDomains))
+        .merge(with(honeypot::routes(), Feature::Honeypot))
         .merge(with(masked::routes(), Feature::MaskedAddresses))
         .route("/metrics", axum::routing::get(metrics::public))
         .merge(whole_vault)

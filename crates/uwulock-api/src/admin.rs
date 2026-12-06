@@ -465,6 +465,7 @@ async fn put_settings(
     }
     // SSO and the SCIM token have endpoints of their own, for their secrets.
     new.sso = current.sso.clone();
+    new.honeypot = current.honeypot.clone();
     new.scim.token_hash = current.scim.token_hash.clone();
     new.metrics.take_token(&current.metrics).map_err(ApiError::bad)?;
     keep_loki_password(&mut new.loki, &current.loki);
