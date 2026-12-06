@@ -147,7 +147,8 @@ Rate). E2E in `uwulock-e2e`: Anmeldung an einem Köder mit echtem Client-Ablauf,
 ## Stand
 
 - [x] Plan und API-Vertrag (dieser Commit)
-- [ ] Migration, Store, Weiche, Sandbox
-- [ ] API, `/r/<token>`, Treffer-Ablauf
-- [ ] Admin-Portal, Web-Tresor
-- [ ] Tests, E2E, Doku, CHANGELOG
+- [x] Migration, Store, Weiche, Sandbox
+- [x] API, `/r/<token>`, Treffer-Ablauf
+- [x] Admin-Portal, Web-Tresor
+- [x] Tests, Doku, CHANGELOG
+- [ ] E2E mit echtem Bitwarden-Client gegen ein Köder-Konto
