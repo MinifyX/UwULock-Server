@@ -3,6 +3,15 @@
 Each release gets a section here before its tag is pushed; CI copies the section into the GitHub
 release. Versions follow semver; `-beta.N` versions are pre-releases.
 
+## 0.9.0-beta.3
+
+- Dependency security updates: `pageant` (SFTP backups through russh), the web vault's build and
+  test tools (cross-spawn, minimatch, undici, vitest, source-map-js) and the end-to-end test tools
+  (node-forge, multer, qs, tmp) and serde_json (RUSTSEC-2026-0649).
+- Honeypot: Bitwarden's CLI (2026.9) can log in to decoy accounts again; it posts the user key's
+  id right after logging in, which the decoy sandbox refused. `scripts/e2e/local.sh decoy` sets up
+  a decoy for a test with a real client.
+
 ## 0.9.0-beta.2
 
 - Container image on the current distroless base (OpenSSL 3.5.10, zstd security update). 0.9.0-beta.1

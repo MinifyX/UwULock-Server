@@ -1,3 +1,9 @@
 # core-js only prints a banner when it installs: nothing to run.
 allowBuilds:
   core-js: false
+# Security fixes for packages that only come in through @bitwarden/cli (pinned to the client version
+# the tests expect). Drop each line once a newer pinned CLI brings the fixed version itself.
+overrides:
+  node-forge: ^1.4.4
+  multer: ^2.5.0
+  tmp: ^0.2.6
