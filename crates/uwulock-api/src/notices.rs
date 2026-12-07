@@ -426,13 +426,13 @@ mod tests {
             let refused = server.form("/identity/connect/token", &wrong).await;
             assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
         }
-        // The notice is written beside the answer: wait for it to count all five.
+        // The notice is written beside the answer: wait (up to 10 s on a busy runner) for all five.
         for _ in 0..1000 {
             let notices = server.state.store.notices(&account.id, None, 10).await.unwrap();
             if notices.iter().any(|notice| notice.kind == "failedLogins" && notice.detail.contains("5")) {
                 break;
             }
-            tokio::task::yield_now().await;
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
         let listed = json(server.get_as(&account.token, "/uwu/v1/security/notices").await).await;
         let failed: Vec<&Value> =
