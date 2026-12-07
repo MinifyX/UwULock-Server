@@ -3,6 +3,12 @@
 Each release gets a section here before its tag is pushed; CI copies the section into the GitHub
 release. Versions follow semver; `-beta.N` versions are pre-releases.
 
+## 0.9.0-beta.3
+
+- Dependency security updates: `pageant` (SFTP backups through russh), the web vault's build and
+  test tools (cross-spawn, minimatch, undici, vitest, source-map-js) and the end-to-end test tools
+  (node-forge, multer, qs, tmp). The server binary and the vault's code are otherwise unchanged.
+
 ## 0.9.0-beta.2
 
 - Container image on the current distroless base (OpenSSL 3.5.10, zstd security update). 0.9.0-beta.1

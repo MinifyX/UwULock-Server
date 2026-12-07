@@ -8,6 +8,14 @@ import { ImportSettings } from './ImportSettings';
 // React's act() outside a test library.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+// jsdom has no showModal(), and since 30.1.3 nothing inside a closed <dialog> takes focus.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute('open', '');
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.removeAttribute('open');
+};
+
 const fixture = (name: string) =>
   readFileSync(join(process.cwd(), 'src/lib/import/fixtures', name), 'utf8');
 
