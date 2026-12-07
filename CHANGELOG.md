@@ -7,7 +7,7 @@ release. Versions follow semver; `-beta.N` versions are pre-releases.
 
 - Dependency security updates: `pageant` (SFTP backups through russh), the web vault's build and
   test tools (cross-spawn, minimatch, undici, vitest, source-map-js) and the end-to-end test tools
-  (node-forge, multer, qs, tmp).
+  (node-forge, multer, qs, tmp) and serde_json (RUSTSEC-2026-0649).
 - Honeypot: Bitwarden's CLI (2026.9) can log in to decoy accounts again; it posts the user key's
   id right after logging in, which the decoy sandbox refused. `scripts/e2e/local.sh decoy` sets up
   a decoy for a test with a real client.
