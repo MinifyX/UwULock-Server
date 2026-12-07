@@ -603,6 +603,7 @@ fn what_a_decoy_may_change() {
         (Method::PUT, "/api/folders/f1"),
         (Method::GET, "/api/organizations/o1"),
         (Method::POST, "/identity/connect/token"),
+        (Method::POST, "/api/accounts/key-management/user-key-id"),
     ] {
         assert!(sandbox::allowed(&method, path), "{method} {path}");
     }

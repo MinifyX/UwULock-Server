@@ -280,6 +280,8 @@ pub(super) fn allowed(method: &Method, path: &str) -> bool {
                 | "/api/accounts/rotate-api-key"
                 | "/api/accounts/api-key"
                 | "/api/accounts/key-management/rotate-user-account-keys"
+                // Bitwarden's clients (CLI 2026.9) post the user key's id right after logging in.
+                | "/api/accounts/key-management/user-key-id"
                 | "/uwu/v1/accounts/rotate-keys"
         )
         || [

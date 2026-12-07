@@ -10,6 +10,7 @@
 #   scripts/e2e/local.sh review             # the password check one login at a time
 #   scripts/e2e/local.sh suite              # UwUSSH's and UwURDP's entries, screenshots light/dark/phone
 #   scripts/e2e/local.sh theme              # account menu placement, admin theme, light/dark/phone
+#   scripts/e2e/local.sh decoy              # a decoy from the admin portal, then Bitwarden's CLI in it
 #
 # HTTPS with a certificate from a test CA, as in CI: Bitwarden's CLI only talks HTTPS, and
 # WebAuthn (features.mjs) only works on a site the browser trusts. Screenshots go to
@@ -42,9 +43,12 @@ link=$("$binary" invite --admin "$email" | tail -1)
 server=$!
 for _ in $(seq 1 50); do curl -sf --cacert "$NODE_EXTRA_CA_CERTS" "$origin/alive" >/dev/null && break; sleep 0.2; done
 
+# In a worktree node_modules may be a link to the main checkout's: the container needs that, too.
+modules=$(readlink -f scripts/e2e/node_modules)
 node_() {
   if [ -n "${E2E_DOCKER:-}" ]; then
     docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:$PWD" -v "$work:$work" -w "$PWD" \
+      -v "$modules:$modules:ro" \
       -e NODE_EXTRA_CA_CERTS -e CHROMIUM_ARGS \
       -e CHROMIUM=/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell \
       mcr.microsoft.com/playwright:v1.63.0-noble node "$@"
@@ -79,6 +83,12 @@ for test in "$@"; do
           node_ scripts/e2e/family.mjs "$origin" "$email" "$password" target/e2e-shots
           PATH=$PWD/scripts/e2e/node_modules/.bin:$PATH \
             scripts/e2e/bw-family.sh "$origin" "$email" "$password" mio@example.com 'mio horse battery staple'
+          ;;
+        decoy)
+          node_ scripts/e2e/decoy.mjs "$origin" "$email" "$password" create anna@example.com 'anna horse battery staple'
+          PATH=$PWD/scripts/e2e/node_modules/.bin:$PATH \
+            scripts/e2e/bw-cli.sh "$origin" anna@example.com 'anna horse battery staple'
+          node_ scripts/e2e/decoy.mjs "$origin" "$email" "$password" log target/e2e-shots/honeypot.png
           ;;
         *) node_ "scripts/e2e/$test.mjs" "$origin" "$email" "$password" ;;
       esac
