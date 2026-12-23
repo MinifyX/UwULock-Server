@@ -32,7 +32,8 @@ a code by mail, a YubiKey; "remember this device" works too).
 **Moving from UwUSync:** a device that is still set up for UwUSync shows a notice in the apps'
 sync settings with one button: the app logs in to UwULock (or leads to its setup first),
 copies every record from UwUSync, sealed again for the UwULock space, reads the copy back and
-compares it, and only then switches. Running it again, or on a second device, merges and copies
+compares it, and only then switches. If UwUSync is no longer reachable, the app moves the records
+stored on the device instead. Local data is never deleted. Running it again, or on a second device, merges and copies
 nothing twice. UwULock Server does not read UwUSync's database itself — the records there are
 sealed with keys only the apps have.
 
