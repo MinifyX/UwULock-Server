@@ -80,7 +80,7 @@ async function accountMenu(page, name, viewport) {
     Promise.all(
       document
         .getAnimations()
-        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+        .filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getComputedTiming().endTime !== Infinity)
         .map((a) => a.finished.catch(() => {})),
     ),
   );
