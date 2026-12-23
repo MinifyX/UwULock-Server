@@ -47,7 +47,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 
 # Debian still has the tools distroless does not: make /data, owned by the user the server
 # runs as.
-FROM debian:trixie-slim@sha256:a99cfc517144bc59b1978475ec53b46ecabec7e43635402ee5b77cc54cd1b20a AS prep
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS prep
 COPY --from=build /usr/local/bin/uwulock-server /usr/local/bin/uwulock-server
 # The licences of the icon databases inside the binary.
 COPY THIRD-PARTY-NOTICES.txt /usr/share/doc/uwulock-server/THIRD-PARTY-NOTICES.txt
@@ -58,7 +58,7 @@ RUN chmod 755 /usr/local/bin/uwulock-server \
 # manager, so a break-in has almost nothing to build on. Pinned by digest; cc-debian13 is
 # trixie, so its glibc matches the build. The server opens one port above 1024 and writes one
 # directory, so it needs no capability at all and no root.
-FROM gcr.io/distroless/cc-debian13@sha256:2ff50a5ca32d33e00b1889977ea63e1baec14ae20cc6e0d4eb7559cf788934a0
+FROM gcr.io/distroless/cc-debian13@sha256:d3060f1f46d2e4b2e11b5dfc1244df4402ec9f3e3cc2ecca5eae6bd1ee76890a
 COPY --from=prep /usr/local/bin/ /usr/local/bin/
 COPY --from=prep /usr/share/doc/uwulock-server/ /usr/share/doc/uwulock-server/
 COPY --from=prep --chown=10001:10001 /data /data
