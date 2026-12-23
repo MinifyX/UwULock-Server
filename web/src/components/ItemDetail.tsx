@@ -53,7 +53,6 @@ async function copy(id: string, field: string) {
   }
 }
 
-/** A password with letters, digits and symbols told apart by colour. */
 /** A row's tools step back until the row is pointed at, only so far that they keep 3:1. */
 const ROW_TOOL =
   'opacity-75 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 contrast-high:opacity-100';

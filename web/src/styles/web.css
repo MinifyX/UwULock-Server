@@ -233,6 +233,7 @@ a {
 
 .health-scene {
   height: 110px;
+  width: auto;
   flex: none;
 }
 

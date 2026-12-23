@@ -34,7 +34,7 @@ Each change is written to the admin event log.
 
 - The web vault's page (`/`, `/admin`, `/r/<id>`) carries the branding before any script runs:
   the `<title>`, the favicon link, and a `<style id="uwu-branding">` with the accent tokens for
-  both themes (`--uwu-pink`, `--uwu-pink-solid`, `--uwu-pink-ink`, …). The high-contrast mode
+  both themes (`--uwu-accent`, `--uwu-accent-solid`, `--uwu-accent-ink`, …). The high-contrast mode
   still wins over them.
 - `GET /uwu/v1/branding` (no login) and the `branding` object in `GET /uwu/v1/info` say
   `{ name, color, custom, logoLight, logoDark, favicon }`, the pictures as absolute URLs with a

@@ -65,6 +65,7 @@
 
 .welcome-scene {
   height: 200px;
+  width: auto;
 }
 
 .welcome-title {
@@ -144,6 +145,7 @@
 
 .lock-scene {
   height: 150px;
+  width: auto;
   justify-self: center;
 }
 
@@ -545,10 +547,12 @@
 
 .empty-scene {
   height: 140px;
+  width: auto;
 }
 
 .detail-empty .empty-scene {
   height: 170px;
+  width: auto;
 }
 
 /* ── Details ───────────────────────────────────────────── */

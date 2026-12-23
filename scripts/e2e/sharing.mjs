@@ -184,7 +184,7 @@ try {
   if (!(await nyu.title()).endsWith('Post & Co')) throw new Error(`the page is called ${await nyu.title()}`);
   // The colours come with the page, before any script: the light theme's accent is the chosen one.
   const colours = await nyu.evaluate(() => document.getElementById('uwu-branding')?.textContent ?? '');
-  if (!colours.includes('--uwu-pink: #0891b2;')) throw new Error(`the page's colours: ${colours}`);
+  if (!colours.includes('--uwu-accent: #0891b2;')) throw new Error(`the page's colours: ${colours}`);
 
   step('a KeePass file opens with its password, up to the preview');
   await unlock();

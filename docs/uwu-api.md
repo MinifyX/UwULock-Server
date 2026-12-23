@@ -1996,7 +1996,7 @@ Sends of type 2 (item) are not offered (no feature flag in `/api/config`).
   `Content-Security-Policy: default-src 'none'; sandbox`; 404 when there is none.
 - The web vault's HTML (`/`, `/admin`, `/r/<accessId>`) carries it too, when the branding is not
   UwULock's: its `<title>` is the name, the favicon link points at `/uwu/v1/branding/favicon?v=…`,
-  and `<style id="uwu-branding">` sets the accent tokens (`--uwu-pink`, `--uwu-pink-solid`, …)
+  and `<style id="uwu-branding">` sets the accent tokens (`--uwu-accent`, `--uwu-accent-solid`, …)
   for `html:root` and `html:root[data-theme="dark"]`, worked out from the colour (UwUMail's
   palette: each shade moved until text on it reads at 4.5:1), plus `<meta name="theme-color">`.
 
