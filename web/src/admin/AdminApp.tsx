@@ -8,12 +8,12 @@ import {
   Tabs,
   Toaster,
   useTabsId,
+  NyuScene,
 } from '@uwusuite/design';
 import { toasts } from '../lib/toast';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { initialOf } from '../components/AccountCard';
 import { LoginScreen } from '../components/LoginScreen';
-import { NyuScene } from '../components/nyu/scenes';
 import { NyuLoading } from '../components/NyuStates';
 import { Appearance } from '../components/SettingsDialog';
 import { ShortcutsDialog } from '../components/ShortcutsDialog';

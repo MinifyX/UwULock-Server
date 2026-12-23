@@ -43,7 +43,7 @@ export function Callout({
   return (
     <Hint tone={HINT[tone]} className="callout flex items-start gap-2.5">
       {shown && (
-        <Icon icon={shown} className={tone === 'accent' ? 'mt-0.5 text-pink-ink' : 'mt-0.5'} />
+        <Icon icon={shown} className={tone === 'accent' ? 'mt-0.5 text-accent-ink' : 'mt-0.5'} />
       )}
       <div className="grid min-w-0 flex-1 gap-1.5">
         {title && <p className="font-semibold">{title}</p>}

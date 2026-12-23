@@ -1,11 +1,10 @@
-import { Button } from '@uwusuite/design';
+import { Button, NyuScene } from '@uwusuite/design';
 import { useState, type FormEvent } from 'react';
 import { logout, unlock, type Status } from '../lib/api';
 import { errorText } from '../lib/errors';
 import { ago } from '../lib/format';
 import { t, useLanguage } from '../lib/i18n';
 import { Modal } from './Modal';
-import { NyuScene } from './nyu/scenes';
 import { PasswordInput } from './PasswordInput';
 
 type Props = {

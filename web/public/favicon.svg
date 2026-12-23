@@ -1,53 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="UwULock app icon: Nyu as a padlock with cat ears">
-  <title>UwULock</title>
-  <!--
-    The website and GitHub icon, built like UwUMail's: Nyu slightly tilted on
-    UwUMail's pastel pink tile (#FFF3F8 to #FFD3E5, the same for every UwU
-    app), with sparkles and a heart arranged differently for each app.
-    The shackle between the ears and the golden keyhole say password vault.
-    Here: the big star top left, a small star right, the heart bottom left.
-  -->
-  <defs>
-    <linearGradient id="uwu-bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFF3F8"/>
-      <stop offset="1" stop-color="#FFD3E5"/>
-    </linearGradient>
-    <filter id="uwu-shadow" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#C2306F" flood-opacity="0.25"/>
-    </filter>
-  </defs>
-  <rect width="512" height="512" rx="116" fill="url(#uwu-bg)"/>
-  <g transform="translate(256 292) rotate(-8) scale(0.9) translate(-256 -243)">
-    <g filter="url(#uwu-shadow)"><g stroke-linecap="round" stroke-linejoin="round">
-    <g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="44">
-      <path d="M194 160 V110 A62 62 0 0 1 318 110 V160 H288 V110 A32 32 0 0 0 224 110 V160 Z"/>
-      <path d="M118 196 L132 100 Q135 82 151 91 L230 150 Z"/>
-      <path d="M394 196 L380 100 Q377 82 361 91 L282 150 Z"/>
-      <rect x="100" y="140" width="312" height="220" rx="46"/>
-    </g>
-    <path d="M194 160 V110 A62 62 0 0 1 318 110 V160 H288 V110 A32 32 0 0 0 224 110 V160 Z" fill="#C9B6F0" stroke="#4B1D3F" stroke-width="14"/>
-    <g fill="#FF6FA6" stroke="#4B1D3F" stroke-width="14">
-      <path d="M118 196 L132 100 Q135 82 151 91 L230 150 Z"/>
-      <path d="M394 196 L380 100 Q377 82 361 91 L282 150 Z"/>
-    </g>
-    <g fill="#FFB8D3">
-      <path d="M148 140 L152 118 Q153 110 160 114 L192 138 Z"/>
-      <path d="M364 140 L360 118 Q359 110 352 114 L320 138 Z"/>
-    </g>
-    <rect x="100" y="140" width="312" height="220" rx="46" fill="#FF6FA6" stroke="#4B1D3F" stroke-width="14"/>
-    <rect x="124" y="164" width="264" height="172" rx="28" fill="#2A2458" stroke="#4B1D3F" stroke-width="11"/>
-    <g fill="none" stroke="#FFB8D3" stroke-width="16">
-      <path d="M190 206 v6 a15 15 0 0 0 30 0 v-6"/>
-      <path d="M292 206 v6 a15 15 0 0 0 30 0 v-6"/>
-      <path d="M232 246 q12 14 24 0 q12 14 24 0"/>
-    </g>
-    <g fill="#FF4D8D" opacity="0.75"><ellipse cx="166" cy="254" rx="15" ry="8.7"/><ellipse cx="346" cy="254" rx="15" ry="8.7"/></g>
-    <path d="M256 276 a12 12 0 0 1 7 21.8 L271 318 H241 L249 297.8 A12 12 0 0 1 256 276 Z" fill="#FFD66E" stroke="#4B1D3F" stroke-width="6" stroke-linejoin="round"/>
-  </g></g>
-  </g>
-  <g stroke="#4B1D3F" stroke-linejoin="round">
-    <path transform="translate(84 430) scale(1) translate(-434 -437)" d="M434 462 C410 446 403 433 406 423 C409 412 423 409 430 418 L434 424 L438 418 C445 409 459 412 462 423 C465 433 458 446 434 462Z" fill="#FF6FA6" stroke-width="8"/>
-    <path d="M452 250 Q454.8 267.2 472 270 Q454.8 272.8 452 290 Q449.2 272.8 432 270 Q449.2 267.2 452 250Z" fill="#FFD66E" stroke-width="6"/>
-    <path d="M86 44 Q91 75 122 80 Q91 85 86 116 Q81 85 50 80 Q81 75 86 44Z" fill="#FFD66E" stroke-width="8"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="1"/><stop offset="1" stop-color="#F0EFF4" stop-opacity="1"/></linearGradient><linearGradient id="paper2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="1"/><stop offset="1" stop-color="#FFE9F1" stop-opacity="1"/></linearGradient><linearGradient id="front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD9E6" stop-opacity="1"/><stop offset="0.55" stop-color="#FFB0CC" stop-opacity="1"/><stop offset="1" stop-color="#F285AC" stop-opacity="1"/></linearGradient><linearGradient id="back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E27FA4" stop-opacity="1"/><stop offset="1" stop-color="#B25478" stop-opacity="1"/></linearGradient><linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F3F8" stop-opacity="1"/><stop offset="1" stop-color="#A3A1B3" stop-opacity="1"/></linearGradient><linearGradient id="screen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B2A38" stop-opacity="1"/><stop offset="1" stop-color="#17161F" stop-opacity="1"/></linearGradient><linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.6"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient><linearGradient id="tile" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#FFF8FB" stop-opacity="1"/><stop offset="1" stop-color="#FFE3EE" stop-opacity="1"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE9A6" stop-opacity="1"/><stop offset="1" stop-color="#FFC94A" stop-opacity="1"/></linearGradient><filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+    <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#3A2B45" flood-opacity="0.25"/></filter><linearGradient id="heart" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFA9C8" stop-opacity="1"/><stop offset="1" stop-color="#FF6B9D" stop-opacity="1"/></linearGradient></defs><rect width="512" height="512" rx="116" fill="url(#tile)"/><g transform="translate(256 262) scale(0.7) translate(-256 -256)"><g filter="url(#shadow)"><g fill="#FFFFFF" stroke="#FFFFFF" stroke-linejoin="round" stroke-linecap="round"><path d="M160 240 V176 a96 96 0 0 1 192 0 V240" fill="none" stroke-width="94"/>
+    <path d="M150 196 V176 a106 106 0 0 1 60 -95" fill="none" stroke-width="54"/>
+    <rect x="80" y="214" width="352" height="224" rx="56" stroke-width="56"/>
+    
+    <path d="M124 218 H388" stroke-width="53"/>
+    <circle cx="256" cy="312" r="32" stroke-width="46"/>
+    <path d="M238 322 h36 l10 62 a8 8 0 0 1 -8 9 h-40 a8 8 0 0 1 -8 -9Z" stroke-width="46"/></g></g><g fill="#2F2438" stroke="#2F2438" stroke-linejoin="round" stroke-linecap="round"><path d="M160 240 V176 a96 96 0 0 1 192 0 V240" fill="none" stroke-width="58"/>
+    <path d="M150 196 V176 a106 106 0 0 1 60 -95" fill="none" stroke-width="18"/>
+    <rect x="80" y="214" width="352" height="224" rx="56" stroke-width="20"/>
+    
+    <path d="M124 218 H388" stroke-width="17"/>
+    <circle cx="256" cy="312" r="32" stroke-width="10"/>
+    <path d="M238 322 h36 l10 62 a8 8 0 0 1 -8 9 h-40 a8 8 0 0 1 -8 -9Z" stroke-width="10"/></g><path d="M160 240 V176 a96 96 0 0 1 192 0 V240" fill="none" stroke="url(#metal)" stroke-width="48" stroke-linecap="round"/>
+    <path d="M150 196 V176 a106 106 0 0 1 60 -95" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity="0.8"/>
+    <rect x="80" y="214" width="352" height="224" rx="56" fill="url(#front)" stroke="#2F2438" stroke-width="10" stroke-linejoin="round"/>
+    <rect x="80" y="214" width="352" height="80" rx="40" fill="url(#shine)" opacity="0.45"/>
+    <path d="M124 218 H388" stroke="#fff" stroke-opacity="0.6" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="256" cy="312" r="32" fill="url(#back)"/>
+    <path d="M238 322 h36 l10 62 a8 8 0 0 1 -8 9 h-40 a8 8 0 0 1 -8 -9Z" fill="url(#back)"/></g><g filter="url(#shadow)"><g fill="#FFFFFF" stroke="#FFFFFF" stroke-linejoin="round" stroke-linecap="round"><path transform="translate(436 94) scale(1.2)" d="M0 -20 Q3 -3 20 0 Q3 3 0 20 Q-3 3 -20 0 Q-3 -3 0 -20Z" stroke-width="42.5"/><path transform="translate(80 120) scale(0.75)" d="M0 -20 Q3 -3 20 0 Q3 3 0 20 Q-3 3 -20 0 Q-3 -3 0 -20Z" stroke-width="68"/></g></g><g fill="#2F2438" stroke="#2F2438" stroke-linejoin="round" stroke-linecap="round"><path transform="translate(436 94) scale(1.2)" d="M0 -20 Q3 -3 20 0 Q3 3 0 20 Q-3 3 -20 0 Q-3 -3 0 -20Z" stroke-width="12.5"/><path transform="translate(80 120) scale(0.75)" d="M0 -20 Q3 -3 20 0 Q3 3 0 20 Q-3 3 -20 0 Q-3 -3 0 -20Z" stroke-width="20"/></g><path transform="translate(436 94) scale(1.2)" d="M0 -20 Q3 -3 20 0 Q3 3 0 20 Q-3 3 -20 0 Q-3 -3 0 -20Z" fill="url(#gold)" stroke="#2F2438" stroke-width="4.166666666666667" stroke-linejoin="round"/><path transform="translate(80 120) scale(0.75)" d="M0 -20 Q3 -3 20 0 Q3 3 0 20 Q-3 3 -20 0 Q-3 -3 0 -20Z" fill="url(#gold)" stroke="#2F2438" stroke-width="6.666666666666667" stroke-linejoin="round"/></svg>

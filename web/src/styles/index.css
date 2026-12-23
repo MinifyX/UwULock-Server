@@ -18,5 +18,4 @@
 @import './ui.css' layer(components);
 @import './web.css' layer(components);
 @import './entries.css' layer(components);
-@import '../components/nyu/nyu.css' layer(components);
 @import './a11y.css' layer(components);

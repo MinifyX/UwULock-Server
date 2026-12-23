@@ -99,7 +99,7 @@ async fn name_and_colour_are_checked_and_reach_the_mails() {
     // The preview says why a colour would be refused.
     let preview = json(server.get_as(&admin.token, "/uwu/v1/admin/branding/preview?color=%23ffee00").await).await;
     assert_eq!(preview["contrast"]["ok"], false);
-    assert!(preview["light"]["--uwu-pink-solid"].is_string());
+    assert!(preview["light"]["--uwu-accent-solid"].is_string());
 
     // The mails carry the name.
     server.state.mailer.send("nyu@example.com", &uwulock_mail::Mail::Test, uwulock_mail::Language::En).await.unwrap();

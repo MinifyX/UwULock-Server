@@ -238,7 +238,7 @@ function Stat({
       // The number turns to the warning colour when it is high.
       value={alarm ? <CountUp value={value} className="text-warning-ink" /> : value}
       note={note}
-      className={onOpen ? 'relative has-[.stat-link:hover]:border-pink' : undefined}
+      className={onOpen ? 'relative has-[.stat-link:hover]:border-accent' : undefined}
     >
       {onOpen && (
         <button

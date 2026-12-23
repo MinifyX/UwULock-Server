@@ -1,4 +1,4 @@
-import { Button, NavIndicator, Segmented, SettingRow, Switch } from '@uwusuite/design';
+import { Button, NavIndicator, NyuScene, Segmented, SettingRow, Switch } from '@uwusuite/design';
 import { useState } from 'react';
 import pkg from '../../package.json';
 import { lock, openProjectPage, type ProjectPage, type Status } from '../lib/api';
@@ -9,7 +9,6 @@ import { updateSettings, useSettings, type AutoLock, type ClipboardClear } from 
 import { switchedOff, useSwitch } from '../lib/switches';
 import { FontPicker } from './FontPicker';
 import { Modal } from './Modal';
-import { Nyu } from './nyu/Nyu';
 import { AccountSettings } from './web/AccountSettings';
 import { CanarySettings } from './web/CanarySettings';
 import { DeviceSettings } from './web/DeviceSettings';
@@ -257,7 +256,7 @@ function About() {
   const open = (page: ProjectPage) => void openProjectPage(page).catch(() => undefined);
   return (
     <div className="about">
-      <Nyu size={88} mood="happy" title="Nyu" />
+      <NyuScene name="about" size={120} />
       <p className="about-name">
         <span>UwU</span>Lock
       </p>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Icon, ICONS } from '@uwusuite/design';
+import { Button, Icon, ICONS, NyuScene } from '@uwusuite/design';
 import { account } from '../../lib/account';
 import {
   breachAfterChange,
@@ -40,7 +40,6 @@ import {
 } from '../../lib/twofa';
 import { useSwitch } from '../../lib/switches';
 import { t, useLanguage } from '../../lib/i18n';
-import { NyuScene } from '../nyu/scenes';
 import { breachText, hidden, problemTitle } from './HealthReview';
 
 type Props = {
@@ -353,7 +352,7 @@ export function HealthReport({ onOpen, onReview }: Props) {
         )}
         {clean && !busy && (
           <div className="health-clean">
-            <NyuScene name="done" className="health-scene nyu-pop" />
+            <NyuScene name="done" className="health-scene" motion="hop" />
             <p className="dialog-lead">{t('Alles gut: nichts gefunden ✧')}</p>
           </div>
         )}

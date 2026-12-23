@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Button, Icon, IconButton, ICONS } from '@uwusuite/design';
+import { Button, Icon, IconButton, ICONS, NyuScene } from '@uwusuite/design';
 import { errorText } from '../../lib/errors';
 import { bytes, when } from '../../lib/format';
 import { t, useLanguage } from '../../lib/i18n';
@@ -19,7 +19,6 @@ import {
   type RequestDraft,
 } from '../../lib/requests';
 import { toast } from '../../lib/toast';
-import { NyuScene } from '../nyu/scenes';
 import { Modal } from '../Modal';
 import { listbox } from '../listbox';
 import { BackToList, Panes } from '../panes';

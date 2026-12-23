@@ -35,30 +35,6 @@
   font-weight: 600;
 }
 
-.password-input {
-  position: relative;
-  display: block;
-}
-
-.password-input input {
-  width: 100%;
-  padding-right: calc(var(--lock-icon-button) + var(--uwu-space-2));
-}
-
-/* The eye sits in the field, like the tools of .field-control (ui.css). */
-.password-input .icon-button {
-  position: absolute;
-  right: var(--uwu-space-1);
-  top: calc((var(--lock-control-height) - var(--lock-icon-button)) / 2);
-}
-
-.caps-hint {
-  display: block;
-  margin-top: var(--uwu-space-1);
-  font-size: var(--uwu-text-caption);
-  color: var(--uwu-warning-ink);
-}
-
 .code-input {
   font-family: var(--uwu-mono) !important;
   font-size: 20px !important;
@@ -77,7 +53,7 @@
   padding: var(--uwu-space-8) clamp(var(--uwu-space-6), 6vw, 80px);
   overflow-y: auto;
   background:
-    radial-gradient(circle at 18% 30%, var(--uwu-pink-tint) 0, transparent 42%), var(--uwu-canvas);
+    radial-gradient(circle at 18% 30%, var(--uwu-accent-tint) 0, transparent 42%), var(--uwu-canvas);
 }
 
 .welcome-art {
@@ -88,7 +64,8 @@
 }
 
 .welcome-scene {
-  width: min(360px, 100%);
+  height: 200px;
+  width: auto;
 }
 
 .welcome-title {
@@ -125,7 +102,7 @@
 }
 
 .welcome-beta .uwu-icon {
-  color: var(--uwu-pink);
+  color: var(--uwu-accent);
   margin-top: 2px;
 }
 
@@ -147,7 +124,7 @@
   padding: var(--uwu-space-6);
   overflow-y: auto;
   background:
-    radial-gradient(circle at 50% 20%, var(--uwu-pink-tint) 0, transparent 45%), var(--uwu-canvas);
+    radial-gradient(circle at 50% 20%, var(--uwu-accent-tint) 0, transparent 45%), var(--uwu-canvas);
 }
 
 .lock-card {
@@ -167,9 +144,9 @@
 }
 
 .lock-scene {
-  width: 220px;
+  height: 150px;
+  width: auto;
   justify-self: center;
-  margin: -6px 0 -4px;
 }
 
 .lock-account {
@@ -259,13 +236,13 @@
 
 .nav-row[aria-current='true'],
 .nav-row[aria-current='page'] {
-  background: var(--uwu-pink-tint);
-  color: var(--uwu-pink-ink);
+  background: var(--uwu-accent-tint);
+  color: var(--uwu-accent-ink);
 }
 
 .nav-row[aria-current='true'] .uwu-icon,
 .nav-row[aria-current='page'] .uwu-icon {
-  color: var(--uwu-pink);
+  color: var(--uwu-accent);
 }
 
 .nav-label {
@@ -299,8 +276,8 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--uwu-pink-solid);
-  color: var(--uwu-on-pink);
+  background: var(--uwu-accent-solid);
+  color: var(--uwu-on-accent);
   font-weight: 700;
   font-size: var(--uwu-text-meta);
 }
@@ -415,11 +392,11 @@
 }
 
 .item-row[aria-selected='true'] {
-  background: var(--uwu-pink-tint);
+  background: var(--uwu-accent-tint);
 }
 
 .item-list:focus-visible .item-row[aria-selected='true'] {
-  outline: 2px solid var(--uwu-pink);
+  outline: 2px solid var(--uwu-accent);
   outline-offset: -2px;
 }
 
@@ -442,7 +419,7 @@
 }
 
 .item-row[aria-selected='true'] .item-name {
-  color: var(--uwu-pink-ink);
+  color: var(--uwu-accent-ink);
 }
 
 .item-sub {
@@ -457,7 +434,7 @@
 }
 
 .badge-star {
-  color: var(--uwu-pink);
+  color: var(--uwu-accent);
   fill: currentColor;
 }
 
@@ -569,12 +546,13 @@
 }
 
 .empty-scene {
-  width: 200px;
+  height: 140px;
+  width: auto;
 }
 
 .detail-empty .empty-scene {
-  width: 260px;
-  opacity: 0.9;
+  height: 170px;
+  width: auto;
 }
 
 /* ── Details ───────────────────────────────────────────── */
@@ -729,18 +707,6 @@
   word-break: break-all;
 }
 
-.colored [data-class='digit'] {
-  color: var(--uwu-pink-ink);
-}
-
-.colored [data-class='symbol'] {
-  color: #7c5cd6;
-}
-
-:root[data-theme='dark'] .colored [data-class='symbol'] {
-  color: #c9b6f0;
-}
-
 .uri {
   word-break: break-all;
 }
@@ -754,8 +720,9 @@
 .totp-code {
   font-size: 20px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.06em;
-  color: var(--uwu-pink-ink);
+  color: var(--uwu-accent-ink);
 }
 
 .totp[data-soon] .totp-code {
@@ -772,7 +739,7 @@
 }
 
 .totp-left {
-  stroke: var(--uwu-pink);
+  stroke: var(--uwu-accent);
   stroke-linecap: round;
   transition: stroke-dashoffset 900ms linear;
 }
@@ -935,8 +902,8 @@
   }
 
   .bottom-nav button[aria-current='page'] {
-    color: var(--uwu-pink-ink);
-    background: var(--uwu-pink-tint);
+    color: var(--uwu-accent-ink);
+    background: var(--uwu-accent-tint);
   }
 
   .bottom-nav span {
@@ -991,7 +958,7 @@
 .meter[data-level='2'] .meter-bar span:nth-child(-n + 2),
 .meter[data-level='3'] .meter-bar span:nth-child(-n + 3),
 .meter[data-level='4'] .meter-bar span:nth-child(-n + 4) {
-  background: var(--uwu-pink);
+  background: var(--uwu-accent);
 }
 
 .meter[data-level='1'] .meter-bar span:first-child {
@@ -1000,7 +967,7 @@
 
 .generator input[type='range'] {
   width: 100%;
-  accent-color: var(--uwu-pink-solid);
+  accent-color: var(--uwu-accent-solid);
   padding: 0;
   border: 0;
   background: transparent;
@@ -1020,9 +987,9 @@
 }
 
 .chip-check:has(input:checked) {
-  border-color: var(--uwu-pink);
-  background: var(--uwu-pink-tint);
-  color: var(--uwu-pink-ink);
+  border-color: var(--uwu-accent);
+  background: var(--uwu-accent-tint);
+  color: var(--uwu-accent-ink);
 }
 
 /* ── Editing ───────────────────────────────────────────── */
@@ -1092,68 +1059,10 @@
 }
 
 .account-switch:hover .account-email {
-  color: var(--uwu-pink-ink);
+  color: var(--uwu-accent-ink);
 }
 
 .account-chevron {
   flex: none;
   color: var(--uwu-muted);
-}
-
-/* ── Menus ─────────────────────────────────────────────── */
-/* The switcher, the folder actions and the way to a new item all use it. */
-
-.context-menu {
-  position: fixed;
-  z-index: 40;
-  min-width: 210px;
-  padding: var(--uwu-space-1);
-  border-radius: var(--uwu-radius-control);
-  border: 1px solid var(--uwu-border);
-  background: var(--uwu-surface);
-  box-shadow: var(--uwu-shadow-float);
-  display: grid;
-  animation: menu-in 120ms ease both;
-}
-
-@keyframes menu-in {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-}
-
-.context-menu button {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: var(--uwu-space-2);
-  padding: var(--uwu-space-2) var(--uwu-space-3);
-  border: 0;
-  border-radius: var(--uwu-radius-small);
-  background: transparent;
-  font-weight: 500;
-  text-align: left;
-}
-
-.context-menu button:hover:not(:disabled),
-.context-menu button:focus-visible {
-  background: var(--uwu-pink-tint);
-  color: var(--uwu-pink-ink);
-  outline: none;
-}
-
-.context-menu button[data-danger] {
-  color: var(--uwu-warning-ink);
-}
-
-.context-menu hr {
-  margin: var(--uwu-space-1) var(--uwu-space-2);
-  border: 0;
-  border-top: 1px solid var(--uwu-hairline);
-}
-
-/* Keeps the labels in line when an entry has no icon. */
-.icon-gap {
-  width: 15px;
 }

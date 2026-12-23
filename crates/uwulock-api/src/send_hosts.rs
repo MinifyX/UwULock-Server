@@ -54,6 +54,8 @@ pub fn allowed(method: &Method, path: &str) -> bool {
         | ["boot.js"]
         | ["favicon.svg"]
         | ["favicon.ico"]
+        | ["uwulock-symbol.svg"]
+        | ["nyu", _]
         | ["index.html"]
         | ["manifest.webmanifest"] => get,
         ["alive"] => get,
@@ -89,6 +91,9 @@ mod tests {
             (Method::GET, "/assets/index-abc.js".to_string()),
             // The script that sets the theme before the page draws.
             (Method::GET, "/boot.js".to_string()),
+            // Nyu beside the page, and the app's symbol in its bar.
+            (Method::GET, "/nyu/uwu.json".to_string()),
+            (Method::GET, "/uwulock-symbol.svg".to_string()),
             (Method::GET, "/uwu/v1/info".to_string()),
             (Method::POST, format!("/uwu/v1/public/file-requests/{id}/open")),
             (Method::PUT, format!("/uwu/v1/public/file-requests/{id}/submissions/s/files/f")),
@@ -104,6 +109,7 @@ mod tests {
             (Method::GET, "/uwu/v1/file-requests".to_string()),
             (Method::POST, "/uwu/v1/keys".to_string()),
             (Method::GET, "/r/not-an-id".to_string()),
+            (Method::GET, "/nyu/a/b".to_string()),
             (Method::DELETE, format!("/{id}")),
         ] {
             assert!(!allowed(&method, &path), "{method} {path}");

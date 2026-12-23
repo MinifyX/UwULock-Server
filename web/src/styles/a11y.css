@@ -58,7 +58,7 @@
 
 /* The picked item: a bar at its edge, not only a tint. */
 .item-row[aria-selected='true'] {
-  box-shadow: inset 3px 0 0 var(--uwu-pink);
+  box-shadow: inset 3px 0 0 var(--uwu-accent);
 }
 
 /* ── Shortcut overview ─────────────────────────────────── */
@@ -167,12 +167,12 @@ kbd {
 :root[data-contrast='high'] .nav-row[aria-current='true'],
 :root[data-contrast='high'] .settings-nav button[aria-current='page'],
 :root[data-contrast='high'] .nav-row[aria-current='page'] {
-  box-shadow: inset 3px 0 0 var(--uwu-pink);
+  box-shadow: inset 3px 0 0 var(--uwu-accent);
   font-weight: 700;
 }
 
 :root[data-contrast='high'] .item-row[aria-selected='true'] {
-  box-shadow: inset 4px 0 0 var(--uwu-pink);
+  box-shadow: inset 4px 0 0 var(--uwu-accent);
 }
 
 /* Dialogs stand apart from the page by a clear edge, not a shadow. */

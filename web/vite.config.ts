@@ -37,7 +37,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: Object.fromEntries(
-      ['/api', '/identity', '/uwu', '/alive', '/healthz'].map((path) => [
+      ['/api', '/identity', '/uwu/', '/alive', '/healthz'].map((path) => [
         path,
         { target: server, changeOrigin: false, secure: false },
       ]),

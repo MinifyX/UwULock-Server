@@ -1,6 +1,5 @@
 import { t, useLanguage } from '../../lib/i18n';
-import { NyuScene } from '../nyu/scenes';
-import { Button } from '@uwusuite/design';
+import { Button, NyuScene } from '@uwusuite/design';
 import { ButtonRow } from '../ui';
 
 /**

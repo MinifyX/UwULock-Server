@@ -1,11 +1,10 @@
-import { Button, Icon, IconButton, ICONS } from '@uwusuite/design';
+import { Button, Icon, IconButton, ICONS, Menu, type MenuEntry } from '@uwusuite/design';
 import { useEffect, useState } from 'react';
 import { lock, logout, syncNow, type Status } from '../lib/api';
 import { errorText } from '../lib/errors';
 import { ago } from '../lib/format';
 import { t, useLanguage } from '../lib/i18n';
 import { toast } from '../lib/toast';
-import { ContextMenu, type MenuAnchor, type MenuItem } from './ContextMenu';
 import { Modal } from './Modal';
 
 export function initialOf(account: { name?: string | null; label?: string; email: string }) {
@@ -20,7 +19,7 @@ export function initialOf(account: { name?: string | null; label?: string; email
 export function AccountCard({ status }: { status: Status }) {
   useLanguage();
   const [, force] = useState(0);
-  const [menu, setMenu] = useState<MenuAnchor | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   // The address of the account to log out of, once asked.
   const [leaving, setLeaving] = useState<string | null>(null);
 
@@ -36,11 +35,11 @@ export function AccountCard({ status }: { status: Status }) {
   // The menu opens above the whole card (it sits at the foot of the sidebar), never over it.
   const open = (event: { currentTarget: HTMLElement }) => {
     const card = event.currentTarget.closest('.account-card') ?? event.currentTarget;
-    const { left, top, right, bottom } = card.getBoundingClientRect();
-    setMenu({ left, top, right, bottom });
+    const { left, top } = card.getBoundingClientRect();
+    setMenu({ x: left, y: top - 6 });
   };
 
-  const items: MenuItem[] = email
+  const items: MenuEntry[] = email
     ? [
         { label: t('Sperren'), icon: ICONS.locked, onSelect: () => void lock() },
         {
@@ -102,13 +101,13 @@ export function AccountCard({ status }: { status: Status }) {
       </div>
 
       {menu && (
-        <ContextMenu
-          x={menu.left}
-          y={menu.top}
-          anchor={menu}
+        <Menu
+          open
+          at={menu}
+          side="above"
           items={items}
           label={t('Konto')}
-          onClose={() => setMenu(null)}
+          onOpenChange={(open) => !open && setMenu(null)}
         />
       )}
 

@@ -12,8 +12,7 @@ import {
 import { bytes, when } from '../../lib/format';
 import { t, useLanguage } from '../../lib/i18n';
 import { toast } from '../../lib/toast';
-import { Button, Icon, ICONS } from '@uwusuite/design';
-import { NyuScene } from '../nyu/scenes';
+import { Button, Icon, ICONS, NyuScene } from '@uwusuite/design';
 import { PasswordInput } from '../PasswordInput';
 import { save } from './controls';
 import { SharedEntryView } from './SharedEntry';

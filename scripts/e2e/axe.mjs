@@ -21,12 +21,13 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 export async function checkA11y(page, name) {
   const started = Date.now();
   // What is still fading in (a toast, a dialog) would fail the contrast check half-transparent:
-  // wait until the animations that end have ended. Endless ones (a spinner) are left running.
+  // wait until the animations that end have ended. Endless ones (a spinner) are left running,
+  // and so are scroll-driven ones (the package's uwu-scroller edge fades), which never finish.
   await page.evaluate(() =>
     Promise.all(
       document
         .getAnimations()
-        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+        .filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getComputedTiming().endTime !== Infinity)
         .map((a) => a.finished.catch(() => {})),
     ),
   );

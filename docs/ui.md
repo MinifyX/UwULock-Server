@@ -29,8 +29,13 @@ type and radii come from the package tokens.
 | `Modal` | The package `Dialog` with this app's rules: no closing by a click beside it, focus on `[data-autofocus]` or the first safe control (`data-secondary` marks the risky ones), focus back on close. Footer: `<span className="spacer" />`, the safe choice, then the main one. |
 | `radioArrows`, `radioTab` | Arrow keys and the Tab stop for hand-made radio groups (the font picker). |
 
-Also local: `TitleBar` (the web bar; the package one needs window controls), `ContextMenu`,
-`PasswordInput`, `TotpCodes`, `FontPicker` and the Nyu scenes (`components/nyu/`).
+Also local: `TitleBar` (the web bar; the package one needs window controls), `TotpCodes` and
+`FontPicker`. `PasswordInput` is only the package's with a string `onChange`; menus are the
+package `Menu` (`at` for right-clicks), secrets are shown with `SecretText`.
+
+Nyu is the package's painted Nyu (`<NyuScene>`, `<NyuBusy>`, app pose `schloss`). The poses are
+private: `main.tsx` loads them from `/nyu/`, which CI fills with the `nyu-assets` action
+(secret `NYU_TOKEN`) before the build goes into the binary. A build without them has no Nyu.
 
 ## Password manager rule
 

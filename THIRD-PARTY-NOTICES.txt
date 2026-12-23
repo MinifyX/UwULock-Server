@@ -317,9 +317,9 @@ brands they show are trademarks of their owners, who may have rules of their own
    picked under Darstellung -> Schrift.
 ------------------------------------------------------------------------------------------------
 
-UwU Sans (the default; web/src/assets/fonts/UwUSans[wght].woff2, from UwUMail)
+UwU Sans (the default; fonts/UwUSans[wght].woff2 from @uwusuite/design)
    A modified version of Atkinson Hyperlegible Next, renamed and with Nyu, a heart and arrows
-   added; details in brand/fonts/uwu-sans/FONTLOG.txt.
+   added; details in fonts/uwu-sans-source/FONTLOG.txt of UwUSuite-Design.
    https://github.com/googlefonts/atkinson-hyperlegible-next
    Copyright 2026 MinifyX (UwU Sans, a modified version of Atkinson Hyperlegible Next)
    Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors

@@ -72,6 +72,10 @@ const theme = (page) => page.evaluate(() => document.documentElement.dataset.the
 /** Opens the account menu and checks it sits above the card, inside the window. */
 async function accountMenu(page, name, viewport) {
   if (viewport.width < 760) await page.locator('.bottom-nav').getByRole('button', { name: 'Mehr' }).click();
+  // The package's menu closes on any scroll, and the click's own scrolling (a long sidebar) would
+  // arrive just after it opened: scroll first, let the scroll event pass, then click.
+  await page.locator('.account-switch').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
   await page.locator('.account-switch').click();
   const menu = page.getByRole('menu', { name: 'Konto' });
   await menu.waitFor();
@@ -80,7 +84,7 @@ async function accountMenu(page, name, viewport) {
     Promise.all(
       document
         .getAnimations()
-        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+        .filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getComputedTiming().endTime !== Infinity)
         .map((a) => a.finished.catch(() => {})),
     ),
   );

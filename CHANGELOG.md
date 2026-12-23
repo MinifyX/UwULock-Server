@@ -3,6 +3,17 @@
 Each release gets a section here before its tag is pushed; CI copies the section into the GitHub
 release. Versions follow semver; `-beta.N` versions are pre-releases.
 
+## 0.9.0-beta.4
+
+- Web vault on UwUSuite-Design 2.9.1: the painted Nyu instead of the drawn one (loaded from
+  `/nyu/`, carried in the binary when the build has the poses), the sticker app icon and favicon,
+  the package's menu, password field and coloured secrets, and toasts that keep errors until they
+  are closed. Codes and counts use tabular figures.
+- Branding: the colours are now written as `--uwu-accent-*` instead of `--uwu-pink-*`, also in
+  the keys `/uwu/v1/admin/branding/preview` returns.
+- Dependency security updates: lettre 0.11.26 (RUSTSEC-2026-0665 to -0669), p521 0.14.1
+  (RUSTSEC-2026-0662); yanked serde 1.0.229 replaced.
+
 ## 0.9.0-beta.3
 
 - Dependency security updates: `pageant` (SFTP backups through russh), the web vault's build and

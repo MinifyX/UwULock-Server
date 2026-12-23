@@ -375,20 +375,20 @@ input[type='checkbox']::before {
   content: '';
   width: 14px;
   height: 14px;
-  background: var(--uwu-on-pink);
+  background: var(--uwu-on-accent);
   mask: var(--uwu-check-mark) center / contain no-repeat;
   transform: scale(0);
   transition: transform 120ms ease;
 }
 
 input[type='checkbox']:hover:not(:disabled) {
-  border-color: var(--uwu-pink-solid);
+  border-color: var(--uwu-accent-solid);
 }
 
 input[type='checkbox']:checked,
 input[type='checkbox']:indeterminate {
-  border-color: var(--uwu-pink-solid);
-  background: var(--uwu-pink-solid);
+  border-color: var(--uwu-accent-solid);
+  background: var(--uwu-accent-solid);
 }
 
 input[type='checkbox']:checked::before {
@@ -492,10 +492,10 @@ input[type='checkbox']:disabled {
 }
 
 .font-picker button[aria-checked='true'] {
-  border-color: var(--uwu-pink-solid);
-  background: var(--uwu-pink-tint);
-  color: var(--uwu-pink-ink);
-  box-shadow: inset 0 0 0 1px var(--uwu-pink-solid);
+  border-color: var(--uwu-accent-solid);
+  background: var(--uwu-accent-tint);
+  color: var(--uwu-accent-ink);
+  box-shadow: inset 0 0 0 1px var(--uwu-accent-solid);
 }
 
 .font-picker-name {
@@ -608,8 +608,8 @@ input[type='checkbox']:disabled {
   margin-left: 6px;
   padding: 1px var(--uwu-space-2);
   border-radius: var(--uwu-radius-pill);
-  background: var(--uwu-pink-tint);
-  color: var(--uwu-pink-ink);
+  background: var(--uwu-accent-tint);
+  color: var(--uwu-accent-ink);
   font-size: var(--uwu-text-badge);
   font-weight: 700;
   line-height: 16px;

@@ -205,16 +205,16 @@ export function Branding({
                     <span
                       className="brand-sample-button"
                       style={{
-                        background: preview?.[theme]['--uwu-pink-solid'],
-                        color: preview?.[theme]['--uwu-on-pink'],
+                        background: preview?.[theme]['--uwu-accent-solid'],
+                        color: preview?.[theme]['--uwu-on-accent'],
                       }}
                     >
                       {t('Knopf')}
                     </span>
-                    <span style={{ color: preview?.[theme]['--uwu-pink-ink'] }}>{t('Link')}</span>
+                    <span style={{ color: preview?.[theme]['--uwu-accent-ink'] }}>{t('Link')}</span>
                     <span
                       className="brand-sample-tint"
-                      style={{ background: preview?.[theme]['--uwu-pink-tint'] }}
+                      style={{ background: preview?.[theme]['--uwu-accent-tint'] }}
                     />
                   </div>
                 ))}

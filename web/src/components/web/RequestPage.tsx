@@ -3,8 +3,7 @@ import { errorText } from '../../lib/errors';
 import { bytes, when } from '../../lib/format';
 import { t, useLanguage } from '../../lib/i18n';
 import { openRequest, requestAccess, submit, type OpenedRequest } from '../../lib/requests';
-import { Button, Icon, ICONS } from '@uwusuite/design';
-import { NyuScene } from '../nyu/scenes';
+import { Button, Icon, ICONS, NyuScene } from '@uwusuite/design';
 import { PasswordInput } from '../PasswordInput';
 import { WelcomeMark } from '../TitleBar';
 

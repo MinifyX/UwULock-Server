@@ -1,4 +1,13 @@
-import { Button, Icon, IconButton, ICONS, NavIndicator } from '@uwusuite/design';
+import {
+  Button,
+  Icon,
+  IconButton,
+  ICONS,
+  Menu,
+  type MenuEntry,
+  NavIndicator,
+  NyuScene,
+} from '@uwusuite/design';
 import type { LucideIcon } from 'lucide-react';
 import { listen } from '../lib/events';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -26,13 +35,12 @@ import { useSettings } from '../lib/settings';
 import { singleKey, typing } from '../lib/shortcuts';
 import { toast } from '../lib/toast';
 import { AccountCard } from './AccountCard';
-import { ContextMenu, type MenuItem } from './ContextMenu';
 import { ItemDetail, MaskedOffCheck, switchOffMasked } from './ItemDetail';
 import { ItemEditor } from './ItemEditor';
 import { ItemTile } from './ItemTile';
 import { listbox } from './listbox';
 import { Modal } from './Modal';
-import { NyuScene } from './nyu/scenes';
+import { NyuLoading } from './NyuStates';
 import { DeviceRequests } from './web/DeviceRequests';
 import { HealthReport } from './web/HealthReport';
 import { HealthReview } from './web/HealthReview';
@@ -471,7 +479,7 @@ export function VaultScreen({
     </li>
   );
 
-  const folderActions = (id: string): MenuItem[] => {
+  const folderActions = (id: string): MenuEntry[] => {
     const folder = overview?.folders.find((f) => f.id === id);
     if (!folder) return [];
     return [
@@ -1017,7 +1025,7 @@ export function VaultScreen({
                             : !items.length
                               ? 'pick'
                               : filter.kind === 'trash'
-                                ? 'tidy'
+                                ? 'empty'
                                 : 'sleepy'
                         }
                         className="empty-scene"
@@ -1036,10 +1044,7 @@ export function VaultScreen({
                     </>
                   ) : (
                     // Opening the vault: Nyu only shows up when it takes a moment.
-                    <div className="nyu-loading nyu-delayed">
-                      <NyuScene name="connecting" className="empty-scene" />
-                      <p>{t('Öffnet deinen Tresor …')}</p>
-                    </div>
+                    <NyuLoading text={t('Öffnet deinen Tresor …')} />
                   )}
                 </div>
               )}
@@ -1057,7 +1062,7 @@ export function VaultScreen({
               onKeyDown={(event) => {
                 // Escape in the item: back to the list, where the keyboard came from.
                 if (event.key !== 'Escape' || event.defaultPrevented) return;
-                if (typing(event.target) || document.querySelector('.modal, .context-menu')) return;
+                if (typing(event.target) || document.querySelector('.modal, [role="menu"]')) return;
                 event.preventDefault();
                 setView('list');
                 document.querySelector<HTMLElement>('.list-pane .item-list')?.focus();
@@ -1155,11 +1160,11 @@ export function VaultScreen({
         )}
 
         {newMenu && (
-          <ContextMenu
-            x={newMenu.x}
-            y={newMenu.y}
+          <Menu
+            open
+            at={newMenu}
             label={t('Neuer Eintrag')}
-            onClose={() => setNewMenu(null)}
+            onOpenChange={(open) => !open && setNewMenu(null)}
             items={TYPES.map((type) => ({
               label: t(KIND_LABEL[type.type]),
               icon: type.icon,
@@ -1169,11 +1174,11 @@ export function VaultScreen({
         )}
 
         {folderMenu && (
-          <ContextMenu
-            x={folderMenu.x}
-            y={folderMenu.y}
+          <Menu
+            open
+            at={folderMenu}
             label={t('Ordner')}
-            onClose={() => setFolderMenu(null)}
+            onOpenChange={(open) => !open && setFolderMenu(null)}
             items={folderActions(folderMenu.id)}
           />
         )}

@@ -33,7 +33,7 @@
 }
 
 .connector .brand span {
-  color: var(--uwu-pink-ink);
+  color: var(--uwu-accent-ink);
 }
 
 .connector h1 {
@@ -53,8 +53,8 @@
   font-weight: 700;
   border: 0;
   border-radius: var(--uwu-radius-pill);
-  color: var(--uwu-on-pink);
-  background: var(--uwu-pink-solid);
+  color: var(--uwu-on-accent);
+  background: var(--uwu-accent-solid);
   cursor: pointer;
 }
 

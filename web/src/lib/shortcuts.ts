@@ -105,6 +105,6 @@ export function singleKey(event: KeyboardEvent): boolean {
     !event.altKey &&
     !event.isComposing &&
     !typing(event.target) &&
-    !document.querySelector('.modal, .context-menu')
+    !document.querySelector('.modal, [role="menu"]')
   );
 }

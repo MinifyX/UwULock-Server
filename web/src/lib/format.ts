@@ -25,18 +25,6 @@ export function spacedCode(code: string): string {
   return `${code.slice(0, half)} ${code.slice(half)}`;
 }
 
-/** Splits a password into runs of letters, digits and symbols, for colouring. */
-export function charClasses(text: string): { kind: 'letter' | 'digit' | 'symbol'; text: string }[] {
-  const runs: { kind: 'letter' | 'digit' | 'symbol'; text: string }[] = [];
-  for (const char of text) {
-    const kind = /\d/.test(char) ? 'digit' : /\p{L}/u.test(char) ? 'letter' : 'symbol';
-    const last = runs[runs.length - 1];
-    if (last && last.kind === kind) last.text += char;
-    else runs.push({ kind, text: char });
-  }
-  return runs;
-}
-
 /** The toast after copying: what was copied and when it leaves the clipboard. */
 export function copiedText(field: string, seconds: number): string {
   const what =
