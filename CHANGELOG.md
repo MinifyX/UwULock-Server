@@ -3,6 +3,12 @@
 Each release gets a section here before its tag is pushed; CI copies the section into the GitHub
 release. Versions follow semver; `-beta.N` versions are pre-releases.
 
+## 0.9.0-beta.5
+
+- Container image on the current distroless base (glibc security update, CVE-2026-136270).
+  0.9.0-beta.4 was tagged but its image stopped at the vulnerability scan and was never
+  published; this release contains everything listed for 0.9.0-beta.4 below.
+
 ## 0.9.0-beta.4
 
 - Web vault on UwUSuite-Design 2.12.1: the painted Nyu instead of the drawn one, holding the
