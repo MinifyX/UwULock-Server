@@ -5,8 +5,9 @@ release. Versions follow semver; `-beta.N` versions are pre-releases.
 
 ## 0.9.0-beta.4
 
-- Web vault on UwUSuite-Design 2.9.1: the painted Nyu instead of the drawn one (loaded from
-  `/nyu/`, carried in the binary when the build has the poses), the sticker app icon and favicon,
+- Web vault on UwUSuite-Design 2.12.1: the painted Nyu instead of the drawn one, holding the
+  vault (`tresor`) as the server's own pose (loaded from `/nyu/`, carried in the binary; release
+  builds fail without the poses), the sticker app icon and favicon,
   the package's menu, password field and coloured secrets, and toasts that keep errors until they
   are closed. Codes and counts use tabular figures.
 - Branding: the colours are now written as `--uwu-accent-*` instead of `--uwu-pink-*`, also in

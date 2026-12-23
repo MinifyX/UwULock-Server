@@ -180,20 +180,13 @@ jobs:
         run: |
           ls dist/assets/*.wasm dist/assets/*.wasm.br >/dev/null
           test -f dist/index.html.br
-      # Nyu's painted poses are private (MinifyX/Nyu) and never in this repository: the built
-      # binary carries them under /nyu/ (crates/uwulock-web/build.rs). NYU_TOKEN: fine-grained,
-      # Contents read-only on MinifyX/Nyu only. Without it, or in a pull request, there is no Nyu.
-      - uses: MinifyX/UwUSuite-Design/.github/actions/nyu-assets@b9d4d24ac024437569a2ecf0d3cfccd7f7d6e9e4 # v2.9.1
-        id: nyu
-        if: github.event_name != 'pull_request'
+      # Nyu's painted poses come from the public MinifyX/Nyu (all rights reserved) and are never in
+      # this repository: the built binary carries them under /nyu/ (crates/uwulock-web/build.rs).
+      # A release never ships without Nyu: on a tag a failed fetch fails the build.
+      - uses: MinifyX/UwUSuite-Design/.github/actions/nyu-assets@4a5cfd566c8226bb4c284d525f8b9cb2cb2d717b # v2.12.1
         with:
-          token: ${{ secrets.NYU_TOKEN }}
           path: web/dist/nyu
-      - name: A release carries Nyu
-        if: startsWith(github.ref, 'refs/tags/v') && steps.nyu.outputs.found != 'true'
-        run: |
-          echo "::error::No Nyu poses: set the NYU_TOKEN secret before tagging."
-          exit 1
+          require: ${{ startsWith(github.ref, 'refs/tags/v') }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: web-dist
