@@ -12,7 +12,7 @@ import './styles/index.css';
 applyAppearance();
 // Nyu's painted poses are private (MinifyX/Nyu): the official build serves them under /nyu/
 // (CI, nyu-assets). A build without them simply shows no Nyu.
-void loadNyuPoses('/nyu/', { app: 'schloss' });
+void loadNyuPoses('/nyu/', { app: 'tresor' });
 // The crypto starts loading right away, while the page draws.
 void load();
 

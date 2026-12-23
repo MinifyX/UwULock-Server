@@ -33,9 +33,10 @@ Also local: `TitleBar` (the web bar; the package one needs window controls), `To
 `FontPicker`. `PasswordInput` is only the package's with a string `onChange`; menus are the
 package `Menu` (`at` for right-clicks), secrets are shown with `SecretText`.
 
-Nyu is the package's painted Nyu (`<NyuScene>`, `<NyuBusy>`, app pose `schloss`). The poses are
-private: `main.tsx` loads them from `/nyu/`, which CI fills with the `nyu-assets` action
-(secret `NYU_TOKEN`) before the build goes into the binary. A build without them has no Nyu.
+Nyu is the package's painted Nyu (`<NyuScene>`, `<NyuBusy>`, app pose `tresor`). The poses come
+from the public MinifyX/Nyu (all rights reserved) and are never committed here: `main.tsx` loads
+them from `/nyu/`, which CI fills with the `nyu-assets` action before the build goes into the
+binary. A local build without them has no Nyu; a tag build fails without them.
 
 ## Password manager rule
 
