@@ -55,7 +55,7 @@ UwUMail und UwUAuth für 0.6 gemeinsam umsetzen, stehen in [uwu-api.md](uwu-api.
   `bw`-CLI müssen immer funktionieren. Eigene Funktionen liegen deshalb unter `/uwu/v1/…`, wo die
   offiziellen Clients nie hinschauen.
 - **Eine Datei, ein Container.** SQLite, ein Docker-Image, `install.sh` und `update.sh` wie bei
-  UwUSync. PostgreSQL kommt später als zweites Backend hinter derselben Schicht.
+  den anderen UwU-Servern. PostgreSQL kommt später als zweites Backend hinter derselben Schicht.
 - **Der Browser spricht nie mit Dritten.** Seit Stufe 4c holt der Server Website-Icons selbst und
   liefert sie unter `/icons/…` aus (abschaltbar); Web-Tresor und Apps fragen nur den eigenen
   Server.
@@ -433,7 +433,8 @@ Bitwardens „Families".
   stören könnten (Bereiche `ssh`/`rdp`/`mail`/`generic`, Suite-Anmeldung, `docs/suite.md`)
 - [x] UwUSync ersetzen: UwUSSH und UwURDP synchronisieren über UwULock Server, mit Übernahme aus der
   UwUSync-Datenbank (die Übernahme machen die Apps selbst, die Datensätze sind nur dort lesbar;
-  ihre Abläufe laufen in `uwulock-e2e`)
+  ihre Abläufe laufen in `uwulock-e2e`). UwUSync ist inzwischen eingestellt, die Apps
+  kennen nur noch UwULock und bieten den Umzug als Hinweis an
 - [x] Passwort-Gesundheit: Der Client rechnet (der Server kennt keine Passwörter); der Server bietet
   einen HIBP-Proxy mit k-Anonymität und hebt den Bericht verschlüsselt auf (der Web-Tresor
   speichert und lädt ihn unter dem Extras-Schlüssel)

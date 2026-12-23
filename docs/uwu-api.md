@@ -806,16 +806,18 @@ A `suite` token may use: `/identity/**`, `/api/accounts/prelogin`, `/uwu/v1/info
 `GET|POST /uwu/v1/keys`, `PUT /uwu/v1/keys/user-wrap`, `PUT /uwu/v1/keys/private-wrap`, its space's endpoints of §6.4 except
 `DELETE`, `/uwu/v1/sync?include=suite`, `/uwu/v1/realtime`. Nothing else (403 `scope`).
 
-The app keeps the space key sealed locally as it keeps its UwUSync vault key today (DPAPI,
+The app keeps the space key sealed locally as it keeps its other secrets (DPAPI,
 Keychain, Secret Service) and needs the master password again only when the refresh token has
 expired, the device was removed, or the space was rekeyed.
 
 ### 6.6 Choosing the backend, and the one-click move
 
-In UwUSSH and UwURDP, *Settings → Sync* offers **UwUSync** (as today) or **UwULock**. The sync
-engine has one transport per backend; records, merge and manifests are shared.
+UwUSync is discontinued: in UwUSSH and UwURDP, *Settings → Sync* offers only **UwULock**. A
+device that is still set up for UwUSync shows a notice there (not an error) with the move button
+below; local data always stays. The apps read the old UwUSync settings only for that move. How the
+two backends differ, for the move:
 
-| | UwUSync | UwULock |
+| | UwUSync (discontinued) | UwULock |
 | --- | --- | --- |
 | Login | challenge signed by the device key | §6.5 |
 | Key | vault key wrapped by the Argon2 master key | space key under the extras key |
@@ -2902,8 +2904,7 @@ SCIM token); the app on the UwUAuth side is deleted there.
   to start when sealed values exist but `secret.key` is gone (`UWULOCK_NEW_SECRET_KEY=1` empties
   them instead, docs/deployment.md).
 
-Other suite apps pair the same way with their own `app` values (UwUMail, UwUSync for
-UwUSSH/UwURDP).
+Other suite apps pair the same way with their own `app` values (UwUMail).
 
 **Clients:** official clients and all of ours (§19.2), web vault (connector page, set password),
 admin portal (§19.1, §19.5), UwUAuth (§19.4, §19.5).
