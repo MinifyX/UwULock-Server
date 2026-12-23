@@ -72,6 +72,9 @@ const theme = (page) => page.evaluate(() => document.documentElement.dataset.the
 /** Opens the account menu and checks it sits above the card, inside the window. */
 async function accountMenu(page, name, viewport) {
   if (viewport.width < 760) await page.locator('.bottom-nav').getByRole('button', { name: 'Mehr' }).click();
+  // The package's menu closes on any scroll: let the vault finish loading (and scrolling) first.
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(300);
   await page.locator('.account-switch').click();
   const menu = page.getByRole('menu', { name: 'Konto' });
   await menu.waitFor();
