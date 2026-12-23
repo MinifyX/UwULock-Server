@@ -1,4 +1,4 @@
-import { Button, Icon, IconButton, ICONS } from '@uwusuite/design';
+import { Button, Icon, IconButton, ICONS, SecretText } from '@uwusuite/design';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
   copyField,
@@ -21,7 +21,7 @@ import {
 } from '../lib/api';
 import { useFeature } from '../lib/branding';
 import { errorText, maskedErrorText } from '../lib/errors';
-import { charClasses, copiedText, when } from '../lib/format';
+import { copiedText, when } from '../lib/format';
 import { t, useLanguage } from '../lib/i18n';
 import { IDENTITY_LABEL, KIND_LABEL, securityLabel } from '../lib/items';
 import {
@@ -54,18 +54,6 @@ async function copy(id: string, field: string) {
 }
 
 /** A password with letters, digits and symbols told apart by colour. */
-export function Colored({ text }: { text: string }) {
-  return (
-    <span className="colored">
-      {charClasses(text).map((run, index) => (
-        <span key={index} data-class={run.kind}>
-          {run.text}
-        </span>
-      ))}
-    </span>
-  );
-}
-
 /** A row's tools step back until the row is pointed at, only so far that they keep 3:1. */
 const ROW_TOOL =
   'opacity-75 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 contrast-high:opacity-100';
@@ -163,7 +151,7 @@ function SecretRow({
       ) : multiline ? (
         <pre className="secret-block">{value}</pre>
       ) : colored ? (
-        <Colored text={value} />
+        <SecretText text={value} />
       ) : (
         value
       )}
@@ -666,7 +654,9 @@ export function ItemDetail({
               <IconButton
                 icon={ICONS.favorite}
                 // Filled pink like the star next to the name, as before.
-                className={summary.favorite ? '[&>svg]:fill-current [&>svg]:text-pink' : undefined}
+                className={
+                  summary.favorite ? '[&>svg]:fill-current [&>svg]:text-accent' : undefined
+                }
                 disabled={busy}
                 aria-pressed={summary.favorite}
                 label={summary.favorite ? t('Favorit entfernen') : t('Zu Favoriten')}

@@ -2,7 +2,6 @@ import { Icon, ICONS, Wordmark } from '@uwusuite/design';
 import { type ReactNode } from 'react';
 import { useBranding } from '../lib/branding';
 import { t, useLanguage } from '../lib/i18n';
-import { Nyu } from './nyu/Nyu';
 
 type Props = {
   onSettings?: () => void;
@@ -88,14 +87,15 @@ export function SkipLink() {
 }
 
 /**
- * The server's logo — the light or the dark one, whichever fits the theme — or Nyu when the
+ * The server's logo — the light or the dark one, whichever fits the theme — or the app's symbol when the
  * server has none. Decorative: the name next to it says what it is.
  */
 export function BrandMark({ size }: { size: number }) {
   const branding = useBranding();
   const light = branding?.logoLight ?? branding?.logoDark;
   const dark = branding?.logoDark ?? branding?.logoLight;
-  if (!light || !dark) return <Nyu size={size} blink={false} title="" />;
+  if (!light || !dark)
+    return <img className="brand-logo" src="/uwulock-symbol.svg" alt="" style={{ height: size }} />;
   return (
     <>
       <img className="brand-logo brand-logo-light" src={light} alt="" style={{ height: size }} />

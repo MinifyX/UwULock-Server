@@ -1,4 +1,4 @@
-import { Button, Icon, ICONS, Segmented } from '@uwusuite/design';
+import { Button, Icon, ICONS, NyuScene, Segmented } from '@uwusuite/design';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   checkDeviceLogin,
@@ -22,7 +22,6 @@ import { startSso, takeStarted } from '../lib/sso';
 import { errorText } from '../lib/errors';
 import { N_, t, useLanguage } from '../lib/i18n';
 import { updateSettings, useSettings } from '../lib/settings';
-import { NyuScene } from './nyu/scenes';
 import { PasswordInput } from './PasswordInput';
 import { WelcomeMark } from './TitleBar';
 

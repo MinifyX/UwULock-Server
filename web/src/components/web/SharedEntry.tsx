@@ -4,8 +4,7 @@ import { entryCodes, type SharedEntry } from '../../lib/entrySend';
 import { errorText } from '../../lib/errors';
 import { t, useLanguage } from '../../lib/i18n';
 import { toast } from '../../lib/toast';
-import { Icon, ICONS, IconButton } from '@uwusuite/design';
-import { Colored } from '../ItemDetail';
+import { Icon, ICONS, IconButton, SecretText } from '@uwusuite/design';
 import { TotpCodes } from '../Totp';
 
 async function copy(text: string, done = t('Kopiert ✧')) {
@@ -73,7 +72,7 @@ function SecretRow({ label, value, colored }: { label: string; value: string; co
       {!shown ? (
         <span className="masked">••••••••••••</span>
       ) : colored ? (
-        <Colored text={value} />
+        <SecretText text={value} />
       ) : (
         value
       )}

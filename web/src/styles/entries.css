@@ -59,13 +59,13 @@
 
 .passkey-row .passkey-icon {
   flex: none;
-  color: var(--uwu-pink-ink);
+  color: var(--uwu-accent-ink);
 }
 
 /* ── The editor: the star, the reminder ────────────────── */
 
 .favorite-toggle[aria-pressed='true'] {
-  color: var(--uwu-pink-ink);
+  color: var(--uwu-accent-ink);
 }
 
 .reminder-fields {

@@ -180,6 +180,14 @@ jobs:
         run: |
           ls dist/assets/*.wasm dist/assets/*.wasm.br >/dev/null
           test -f dist/index.html.br
+      # Nyu's painted poses are private (MinifyX/Nyu) and never in this repository: the built
+      # binary carries them under /nyu/ (crates/uwulock-web/build.rs). NYU_TOKEN: fine-grained,
+      # Contents read-only on MinifyX/Nyu only. Without it, or in a pull request, there is no Nyu.
+      - uses: MinifyX/UwUSuite-Design/.github/actions/nyu-assets@b9d4d24ac024437569a2ecf0d3cfccd7f7d6e9e4 # v2.9.1
+        if: github.event_name != 'pull_request'
+        with:
+          token: ${{ secrets.NYU_TOKEN }}
+          path: web/dist/nyu
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: web-dist

@@ -164,8 +164,8 @@ samp {
 }
 
 .settings-nav button[aria-current='page'] {
-  background: var(--uwu-pink-tint);
-  color: var(--uwu-pink-ink);
+  background: var(--uwu-accent-tint);
+  color: var(--uwu-accent-ink);
 }
 
 .settings-content {
@@ -222,7 +222,7 @@ samp {
 }
 
 .about-name span {
-  color: var(--uwu-pink-solid);
+  color: var(--uwu-accent-solid);
 }
 
 .about-version {
@@ -251,7 +251,7 @@ samp {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--uwu-pink-ink);
+  color: var(--uwu-accent-ink);
   font-size: inherit;
   font-weight: 600;
   line-height: inherit;

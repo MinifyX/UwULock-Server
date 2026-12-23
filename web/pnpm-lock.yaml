@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@uwusuite/design':
-        specifier: https://github.com/MinifyX/UwUSuite-Design/releases/download/v1.18.0/uwusuite-design-1.18.0.tgz
-        version: https://github.com/MinifyX/UwUSuite-Design/releases/download/v1.18.0/uwusuite-design-1.18.0.tgz(lucide-react@1.88.0(@types/react@19.3.3)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
+        specifier: https://github.com/MinifyX/UwUSuite-Design/releases/download/v2.9.1/uwusuite-design-2.9.1.tgz
+        version: https://github.com/MinifyX/UwUSuite-Design/releases/download/v2.9.1/uwusuite-design-2.9.1.tgz(lucide-react@1.88.0(@types/react@19.3.3)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
       lucide-react:
         specifier: ^1.88.0
         version: 1.88.0(@types/react@19.3.3)(react@19.3.1)
@@ -599,9 +599,9 @@ packages:
     resolution: {integrity: sha512-XSZmOtMUbWCBIM+2BK134FyMFxmll1mW2mPLk/PSwYQYzGIPMgJAqL929U4qXVizLv7Xq5b7r41/o7Ombuwk0g==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@uwusuite/design@https://github.com/MinifyX/UwUSuite-Design/releases/download/v1.18.0/uwusuite-design-1.18.0.tgz':
-    resolution: {tarball: https://github.com/MinifyX/UwUSuite-Design/releases/download/v1.18.0/uwusuite-design-1.18.0.tgz}
-    version: 1.18.0
+  '@uwusuite/design@https://github.com/MinifyX/UwUSuite-Design/releases/download/v2.9.1/uwusuite-design-2.9.1.tgz':
+    resolution: {tarball: https://github.com/MinifyX/UwUSuite-Design/releases/download/v2.9.1/uwusuite-design-2.9.1.tgz}
+    version: 2.9.1
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -1893,7 +1893,7 @@ snapshots:
       '@typescript-eslint/types': 8.74.0
       eslint-visitor-keys: 5.0.1
 
-  '@uwusuite/design@https://github.com/MinifyX/UwUSuite-Design/releases/download/v1.18.0/uwusuite-design-1.18.0.tgz(lucide-react@1.88.0(@types/react@19.3.3)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)':
+  '@uwusuite/design@https://github.com/MinifyX/UwUSuite-Design/releases/download/v2.9.1/uwusuite-design-2.9.1.tgz(lucide-react@1.88.0(@types/react@19.3.3)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)':
     dependencies:
       '@blobatar/react': 2.7.0(blobatar@2.7.0(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/dm-sans': 5.3.0

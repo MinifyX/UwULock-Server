@@ -14,8 +14,7 @@ import { logout, unlock, type Status } from '../../lib/api';
 import { errorText } from '../../lib/errors';
 import { t, useLanguage } from '../../lib/i18n';
 import { forwardSso } from '../../lib/sso';
-import { Button } from '@uwusuite/design';
-import { NyuScene } from '../nyu/scenes';
+import { Button, NyuScene } from '@uwusuite/design';
 import { PasswordInput } from '../PasswordInput';
 
 type Props = {

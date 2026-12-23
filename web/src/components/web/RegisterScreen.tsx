@@ -14,9 +14,8 @@ import {
 } from '../../lib/account';
 import { errorText } from '../../lib/errors';
 import { t, useLanguage } from '../../lib/i18n';
-import { NyuScene } from '../nyu/scenes';
 import { PasswordInput } from '../PasswordInput';
-import { Button, Segmented } from '@uwusuite/design';
+import { Button, NyuScene, Segmented } from '@uwusuite/design';
 
 type Props = {
   token: string;

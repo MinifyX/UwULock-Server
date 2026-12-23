@@ -4,7 +4,7 @@
  */
 
 a {
-  color: var(--uwu-pink-ink);
+  color: var(--uwu-accent-ink);
 }
 
 /* "Alle Einträge 3": the count a little apart from its title. */
@@ -24,8 +24,8 @@ a {
   font-weight: 700;
   padding: 2px var(--uwu-space-2);
   border-radius: var(--uwu-radius-pill);
-  background: var(--uwu-pink-tint);
-  color: var(--uwu-pink-ink);
+  background: var(--uwu-accent-tint);
+  color: var(--uwu-accent-ink);
 }
 
 .titlebar-link {
@@ -102,7 +102,7 @@ a {
 }
 
 .strength[data-level='1'] .strength-bar span {
-  background: var(--uwu-pink);
+  background: var(--uwu-accent);
 }
 
 .strength[data-level='2'] .strength-bar span,
@@ -212,7 +212,7 @@ a {
   margin: 0;
 }
 
-.nyu-note svg {
+.nyu-note .nyu {
   flex: none;
 }
 
@@ -232,7 +232,7 @@ a {
 }
 
 .health-scene {
-  width: 140px;
+  height: 110px;
   flex: none;
 }
 
@@ -442,7 +442,7 @@ a {
 .stat-more {
   font-size: var(--uwu-text-caption);
   font-weight: 600;
-  color: var(--uwu-pink-ink);
+  color: var(--uwu-accent-ink);
 }
 
 /* The details of a row: label and value side by side, inside the row's detail cell. */
@@ -481,7 +481,7 @@ a {
 }
 
 .fact[data-alarm] .fact-value {
-  color: var(--uwu-pink-ink);
+  color: var(--uwu-accent-ink);
   font-weight: 700;
 }
 
@@ -649,7 +649,7 @@ a {
 }
 
 .log-line[data-level='warn'] .log-level {
-  color: var(--uwu-pink-ink);
+  color: var(--uwu-accent-ink);
 }
 
 .log-line[data-level='error'] .log-level,
@@ -701,17 +701,17 @@ a {
 
 .chart-line {
   fill: none;
-  stroke: var(--uwu-pink-solid);
+  stroke: var(--uwu-accent-solid);
   stroke-width: 2;
   stroke-linejoin: round;
 }
 
 .chart-area {
-  fill: var(--uwu-pink-tint);
+  fill: var(--uwu-accent-tint);
 }
 
 .chart-bar {
-  fill: var(--uwu-pink);
+  fill: var(--uwu-accent);
 }
 
 .chart-bar-alarm {
@@ -839,13 +839,13 @@ a {
 .item-check .uwu-icon {
   grid-area: 1 / 1;
   position: relative;
-  color: var(--uwu-on-pink);
+  color: var(--uwu-on-accent);
   stroke-width: 3;
 }
 
 .item-row[data-checked] .item-check::before {
-  border-color: var(--uwu-pink-solid);
-  background: var(--uwu-pink-solid);
+  border-color: var(--uwu-accent-solid);
+  background: var(--uwu-accent-solid);
 }
 
 /* The same pop as a ticked checkbox (ui.css); none when animations are off. */
@@ -859,7 +859,7 @@ a {
 }
 
 .item-row[data-checked] {
-  background: var(--uwu-pink-tint);
+  background: var(--uwu-accent-tint);
 }
 
 .bulk-bar {
@@ -873,6 +873,7 @@ a {
 
 .bulk-count {
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .bulk-bar .select {
@@ -993,9 +994,9 @@ a {
   font-weight: 600;
   letter-spacing: 0.02em;
   word-spacing: 0.25em;
-  color: var(--uwu-pink-ink);
+  color: var(--uwu-accent-ink);
   border-radius: var(--uwu-radius-control);
-  background: var(--uwu-pink-tint);
+  background: var(--uwu-accent-tint);
 }
 
 .login-other {
@@ -1080,8 +1081,8 @@ a {
   height: 16px;
   padding: 0 var(--uwu-space-1);
   border-radius: var(--uwu-radius-pill);
-  background: var(--uwu-pink-solid);
-  color: var(--uwu-on-pink);
+  background: var(--uwu-accent-solid);
+  color: var(--uwu-on-accent);
   font-size: 10px;
   font-weight: 800;
   line-height: 16px;
@@ -1089,8 +1090,8 @@ a {
 }
 
 .notice-list .device[data-unseen] {
-  border-color: var(--uwu-pink);
-  background: var(--uwu-pink-tint);
+  border-color: var(--uwu-accent);
+  background: var(--uwu-accent-tint);
 }
 
 .notice-list .device > svg {
@@ -1116,8 +1117,8 @@ a {
   flex: none;
   flex-wrap: wrap;
   margin: var(--uwu-space-3) var(--uwu-space-4);
-  border-color: var(--uwu-pink);
-  background: var(--uwu-pink-tint);
+  border-color: var(--uwu-accent);
+  background: var(--uwu-accent-tint);
 }
 
 .policy-banner + .policy-banner {
@@ -1395,8 +1396,8 @@ code.wrap {
 }
 
 .chip.chip-due {
-  color: var(--uwu-on-pink);
-  background: var(--uwu-pink-solid);
+  color: var(--uwu-on-accent);
+  background: var(--uwu-accent-solid);
 }
 
 .library-grid {
@@ -1474,7 +1475,7 @@ code.wrap {
 }
 
 .item-due {
-  color: var(--uwu-pink-ink);
+  color: var(--uwu-accent-ink);
 }
 
 .travel-folders {
@@ -1730,7 +1731,7 @@ fieldset.send-access > legend {
   margin: var(--uwu-space-2) var(--uwu-space-2);
   padding: var(--uwu-space-3) var(--uwu-space-3);
   border-radius: var(--uwu-radius-card);
-  background: var(--uwu-pink-tint);
+  background: var(--uwu-accent-tint);
 }
 
 .family-invitation p {
@@ -1835,12 +1836,12 @@ fieldset.send-access > legend {
   gap: var(--uwu-space-3);
   padding: var(--uwu-space-3) var(--uwu-space-4);
   border-radius: var(--uwu-radius-control);
-  background: var(--uwu-pink-tint);
+  background: var(--uwu-accent-tint);
 }
 
 .review-problem > .uwu-icon {
   flex: none;
-  color: var(--uwu-pink-ink);
+  color: var(--uwu-accent-ink);
 }
 
 .review-problem .detail-text {
@@ -1865,9 +1866,9 @@ fieldset.send-access > legend {
 }
 
 .button-link.primary {
-  background: var(--uwu-pink-solid);
-  border-color: var(--uwu-pink-solid);
-  color: var(--uwu-on-pink);
+  background: var(--uwu-accent-solid);
+  border-color: var(--uwu-accent-solid);
+  color: var(--uwu-on-accent);
 }
 
 .review-nav {
@@ -1956,8 +1957,8 @@ fieldset.send-access > legend {
   margin-top: var(--uwu-space-3);
   padding: var(--uwu-space-3) var(--uwu-space-4);
   border-radius: var(--uwu-radius-control);
-  border: 1px solid var(--uwu-pink);
-  background: var(--uwu-pink-tint);
+  border: 1px solid var(--uwu-accent);
+  background: var(--uwu-accent-tint);
 }
 
 .share-totp-confirm p {

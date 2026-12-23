@@ -105,7 +105,7 @@ impl Loaded {
         }
         if let Some(accent) = self.stored.color.as_deref().and_then(palette::parse_hex) {
             // The button carries white text: the shade made for that.
-            let solid = palette::palette(accent).light.iter().find(|(name, _)| *name == "--uwu-pink-solid").cloned();
+            let solid = palette::palette(accent).light.iter().find(|(name, _)| *name == "--uwu-accent-solid").cloned();
             if let Some((_, solid)) = solid {
                 brand.color = solid;
             }

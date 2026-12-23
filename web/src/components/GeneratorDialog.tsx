@@ -1,4 +1,4 @@
-import { Button, Icon, ICONS, Segmented } from '@uwusuite/design';
+import { Button, Icon, ICONS, SecretText, Segmented } from '@uwusuite/design';
 import { useCallback, useEffect, useState } from 'react';
 import { copyGenerated, generatePassword, type Generated, type GeneratorOptions } from '../lib/api';
 import { useFeature } from '../lib/branding';
@@ -23,7 +23,6 @@ import {
 } from '../lib/generator';
 import { getSettings } from '../lib/settings';
 import { toast } from '../lib/toast';
-import { Colored } from './ItemDetail';
 import { Modal } from './Modal';
 import { MaskedDomainField } from './web/MaskedSettings';
 
@@ -177,7 +176,7 @@ export function GeneratorDialog({
         {/* The password itself stays out of the live region: a screen reader would read it out
             loud with every roll. It only hears that there is a new one (R1-24). */}
         <output className="generated" aria-live="off">
-          {result ? <Colored text={result.password} /> : '…'}
+          {result ? <SecretText text={result.password} /> : '…'}
         </output>
         <span className="sr-only" role="status">
           {result ? t('Neues Passwort erzeugt') + (rolls % 2 ? '\u00a0' : '') : ''}
