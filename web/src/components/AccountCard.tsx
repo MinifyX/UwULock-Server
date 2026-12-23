@@ -104,6 +104,7 @@ export function AccountCard({ status }: { status: Status }) {
         <Menu
           open
           at={menu}
+          side="above"
           items={items}
           label={t('Konto')}
           onOpenChange={(open) => !open && setMenu(null)}

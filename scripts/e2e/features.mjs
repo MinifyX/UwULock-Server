@@ -184,7 +184,7 @@ try {
     await nyu.getByRole('button', { name: 'Anzeigen …' }).click();
     const keyDialog = nyu.getByRole('dialog', { name: 'API-Key' });
     await keyDialog.locator('input[type=password]').fill(password);
-    await keyDialog.getByRole('button', { name: 'Anzeigen' }).click();
+    await keyDialog.getByRole('button', { name: 'Anzeigen', exact: true }).last().click(); // the first is the password field's eye
     await nyu.locator('.copy-field code').first().waitFor();
     const [clientId, clientSecret] = await nyu.locator('.copy-field code').allInnerTexts();
     if (!clientId?.startsWith('user.') || !clientSecret) throw new Error('no API key shown');
