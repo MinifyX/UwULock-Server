@@ -1,9 +1,9 @@
 # The suite vault: UwUSSH and UwURDP on UwULock
 
-UwUSSH and UwURDP can keep their hosts, keys, snippets and connections on a UwULock Server
-instead of a UwUSync server: one account, one master password, one place for backups. The
-records stay what they were on UwUSync — sealed by the apps under a key the server never sees,
-merged by the apps with their clocks — only the transport, the login and the key's home change.
+UwUSSH and UwURDP keep their hosts, keys, snippets and connections on a UwULock Server: one
+account, one master password, one place for backups. UwULock is their only sync backend; UwUSync
+is discontinued. The records are sealed by the apps under a key the server never sees and merged
+by the apps with their clocks, in the record model they had on UwUSync.
 For developers: [uwu-api.md](uwu-api.md) §6.
 
 They are **not** items of the vault: Bitwarden's apps would stumble over types they do not know,
@@ -29,9 +29,11 @@ a code by mail, a YubiKey; "remember this device" works too).
 - The devices keep each other up to date through the **realtime channel**
   ([sync.md](sync.md)): a change on one device reaches the others within a moment.
 
-**Moving from UwUSync** is one button in the apps' sync settings: the app logs in to UwULock,
+**Moving from UwUSync:** a device that is still set up for UwUSync shows a notice in the apps'
+sync settings with one button: the app logs in to UwULock (or leads to its setup first),
 copies every record from UwUSync, sealed again for the UwULock space, reads the copy back and
-compares it, and only then switches. Running it again, or on a second device, merges and copies
+compares it, and only then switches. If UwUSync is no longer reachable, the app moves the records
+stored on the device instead. Local data is never deleted. Running it again, or on a second device, merges and copies
 nothing twice. UwULock Server does not read UwUSync's database itself — the records there are
 sealed with keys only the apps have.
 

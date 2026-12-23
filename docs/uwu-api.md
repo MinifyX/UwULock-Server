@@ -638,7 +638,7 @@ instead of SignalR), UwUSSH, UwURDP.
 
 UwUSSH and UwURDP keep their sync engine (records with hybrid logical clocks, optimistic
 concurrency by `baseSeq`, last-writer-wins merge, manifests) and their record encryption. What
-changes with UwULock as backend is only the transport, the login and where the key comes from.
+changed compared with UwUSync is only the transport, the login and where the key comes from.
 So the suite vault speaks UwUSync's record model (`uwussh-proto` `sync.rs`), in camelCase, under
 `/uwu/v1/suite`, and the key of each space is kept under the account's extras key (§3). The
 records are **not** Bitwarden ciphers and never appear in `/api/sync` (unknown types would break
@@ -806,16 +806,18 @@ A `suite` token may use: `/identity/**`, `/api/accounts/prelogin`, `/uwu/v1/info
 `GET|POST /uwu/v1/keys`, `PUT /uwu/v1/keys/user-wrap`, `PUT /uwu/v1/keys/private-wrap`, its space's endpoints of §6.4 except
 `DELETE`, `/uwu/v1/sync?include=suite`, `/uwu/v1/realtime`. Nothing else (403 `scope`).
 
-The app keeps the space key sealed locally as it keeps its UwUSync vault key today (DPAPI,
+The app keeps the space key sealed locally as it keeps its other secrets (DPAPI,
 Keychain, Secret Service) and needs the master password again only when the refresh token has
 expired, the device was removed, or the space was rekeyed.
 
-### 6.6 Choosing the backend, and the one-click move
+### 6.6 Moving from the discontinued UwUSync
 
-In UwUSSH and UwURDP, *Settings → Sync* offers **UwUSync** (as today) or **UwULock**. The sync
-engine has one transport per backend; records, merge and manifests are shared.
+UwUSync is discontinued: in UwUSSH and UwURDP, *Settings → Sync* offers only **UwULock**. A
+device that is still set up for UwUSync shows a notice there (not an error) with the move button
+below; local data always stays. The apps read the old UwUSync settings only for that move. How the
+two backends differ, for the move:
 
-| | UwUSync | UwULock |
+| | UwUSync (discontinued) | UwULock |
 | --- | --- | --- |
 | Login | challenge signed by the device key | §6.5 |
 | Key | vault key wrapped by the Argon2 master key | space key under the extras key |
@@ -825,24 +827,29 @@ engine has one transport per backend; records, merge and manifests are shared.
 
 **Move to UwULock** (one button, on a device that is synced with UwUSync and unlocked):
 
-1. Log in to UwULock (§6.5); get or make the extras key (§3).
+1. Log in to UwULock (§6.5); no UwULock account set up on the device yet: lead to its setup
+   first, then continue. Get or make the extras key (§3).
 2. `GET /uwu/v1/suite/spaces`. No space yet: make a **fresh** space key and id and
    `PUT /uwu/v1/suite/spaces/{space}`. There is one (another device moved first): take it.
 3. Pull everything from UwUSync (`GET /v1/records?since=0`, all pages) and open it with the
-   UwUSync vault key.
+   UwUSync vault key. UwUSync unreachable (shut down, server gone): take the records stored
+   locally on the device instead and go on with steps 4–6; the notice says that only this
+   device's data was moved.
 4. Seal every record again for the UwULock space — same `id`, `kind`, `updatedAt` and `deleted`,
    new nonce, the space's id and key — except `manifest` records, which are per device and per
    vault and are written fresh. Push in pages of 500 with `baseSeq: 0`; conflicts (records another
    device moved already) go through the normal merge.
 5. Check: pull from UwULock from `since=0` and compare ids and clocks with what was read in step 3.
-   Any difference: stop, stay on UwUSync, show what differs.
+   Any difference: stop, keep the old UwUSync setting and the notice, change nothing locally,
+   show what differs.
 6. Switch the backend setting to UwULock and forget the UwUSync session (not its data).
-7. Offer to remove this device from UwUSync (`POST /v1/devices/{id}/revoke`), and, on the last
+7. If UwUSync is reachable, offer to remove this device from it (`POST /v1/devices/{id}/revoke`), and, on the last
    device, say that the UwUSync account can now be deleted by its admin.
 
 Running it again, or on another device of the same person, is safe: it merges. The copy on
-UwULock shares no key with the one on UwUSync. Moving back is the apps' existing file export and
-import.
+UwULock shares no key with the one on UwUSync. Local data is never deleted, so a device can
+always move its own records even after UwUSync is gone; pulling the full set from step 3 works only
+while the old server still runs. A backup is still possible through the apps' file export.
 
 The plan's "Übernahme aus der UwUSync-Datenbank" is this move. UwULock Server does not read
 UwUSync's database itself: the records there are sealed with keys only the apps have, so a
@@ -2902,8 +2909,7 @@ SCIM token); the app on the UwUAuth side is deleted there.
   to start when sealed values exist but `secret.key` is gone (`UWULOCK_NEW_SECRET_KEY=1` empties
   them instead, docs/deployment.md).
 
-Other suite apps pair the same way with their own `app` values (UwUMail, UwUSync for
-UwUSSH/UwURDP).
+Other suite apps pair the same way with their own `app` values (UwUMail).
 
 **Clients:** official clients and all of ours (§19.2), web vault (connector page, set password),
 admin portal (§19.1, §19.5), UwUAuth (§19.4, §19.5).

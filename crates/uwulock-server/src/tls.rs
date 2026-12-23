@@ -1,7 +1,7 @@
 //! Serving: plain HTTP behind a proxy, or TLS with certificate files or one from Let's Encrypt.
 //!
 //! The official Bitwarden apps and the browser extension only talk to a server whose certificate
-//! the system trusts, so there is no self-made certificate here, unlike UwUSync: either the
+//! the system trusts, so there is no self-made certificate here: either the
 //! server gets a real one, or something in front of it has one.
 
 use crate::config::{Acme, Config, TlsMode};
