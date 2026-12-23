@@ -36,7 +36,7 @@ export function AccountCard({ status }: { status: Status }) {
   const open = (event: { currentTarget: HTMLElement }) => {
     const card = event.currentTarget.closest('.account-card') ?? event.currentTarget;
     const { left, top } = card.getBoundingClientRect();
-    setMenu({ x: left, y: top });
+    setMenu({ x: left, y: top - 6 });
   };
 
   const items: MenuEntry[] = email
